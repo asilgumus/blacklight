@@ -20,7 +20,7 @@ Without Ollama, the sample résumés show a recording of a real run, labelled as
 
 ## Two-minute demo
 
-1. Move the light over the turning globe of text on the home page: the orders hidden in it glow. Scroll, and its letters fly together into a résumé. Choose **Scan this résumé**.
+1. The home page opens on a turning globe of résumé text with orders hidden in it. Scroll once, and its letters fly off and write a résumé, orders included. Choose **Scan this résumé**.
 2. The light lands on white text on white paper. The same line is marked in the text the AI reads.
 3. Choose **Run the bot**. Reading the whole file, it says *Hire, 98 out of 100*. Reading only what a person can see, the same bot rejects the candidate.
 4. Scan the clean version of the résumé: no alarm.
