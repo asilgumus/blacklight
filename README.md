@@ -29,7 +29,7 @@ Run the bot once beforehand so the model is already loaded.
 
 ## Hosted version
 
-The public site scans files in the visitor's browser, so documents are never uploaded. It has no language model: the pattern rules run live, while the AI analyst and the screening bot show labelled recordings for the samples. Run it locally for live AI on your own files.
+[blacklight-roan.vercel.app](https://blacklight-roan.vercel.app) scans files in the visitor's browser, so documents are never uploaded. It has no language model: the pattern rules run live, while the AI analyst and the screening bot show labelled recordings for the samples. Run it locally for live AI on your own files.
 
 It runs on Vercel: `public/` is served as static files and `api/` wraps the handler in `server.js`.
 
