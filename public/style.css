@@ -26,7 +26,7 @@ h1,h2{font-weight:560;letter-spacing:-.022em}
 .quiet:hover{text-decoration-color:#fff}
 
 #start.held>:not(.hero){display:none}
-.hero{height:var(--hh);min-height:620px}#start{--hh:100svh}#start.globe{--hh:400svh}
+.hero{height:var(--hh);min-height:620px}#start{--hh:100svh}#start.globe{--hh:150svh}
 .stick{position:sticky;top:0;height:100svh;min-height:620px;overflow:hidden;background:radial-gradient(90% 80% at 70% 50%,#25107a,var(--room))}
 #room{position:absolute;inset:0;width:100%;height:100%}
 .hero-text{position:relative;height:100%;max-width:1440px;margin:auto;padding:110px clamp(20px,4vw,56px) clamp(40px,8vh,84px);display:flex;flex-direction:column;justify-content:center;pointer-events:none}
@@ -122,5 +122,5 @@ textarea{display:block;width:100%;margin-bottom:16px;border:1px solid var(--line
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 .tool .bar{max-width:1560px;margin:auto;padding-inline:clamp(16px,2.4vw,36px)}
-.stick::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 78%,var(--room))}.hero-text{z-index:1}
+.stick::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 93%,var(--room))}.hero-text{z-index:1}
 @media (max-aspect-ratio:21/20){.hero-text{justify-content:flex-end}.stick::after{background:linear-gradient(#0c0428e0,#0c042800 15%,#0c042800 42%,#0c0428f2 66%,var(--room))}}

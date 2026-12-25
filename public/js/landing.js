@@ -34,7 +34,7 @@ function sheet(uv) {
 }
 
 const FRAG = `precision highp float;
-uniform vec2 R; uniform vec2 M; uniform float T, P, S; uniform vec4 L; uniform vec3 G; uniform sampler2D A, B;
+uniform vec2 R; uniform vec2 M; uniform float T, P, S, X; uniform vec4 L; uniform vec3 G; uniform sampler2D A, B;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float seg(vec2 p,vec2 a,vec2 b){vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.));}
 mat3 rx(float a){float s=sin(a),c=cos(a);return mat3(1,0,0,0,c,-s,0,s,c);} mat3 ry(float a){float s=sin(a),c=cos(a);return mat3(c,0,s,0,1,0,-s,0,c);} mat3 rz(float a){float s=sin(a),c=cos(a);return mat3(c,-s,0,s,c,0,0,0,1);}
@@ -49,9 +49,9 @@ void main(){
   vec3 col=vec3(.030,.011,.105)+vec3(.13,.055,.52)*(.42*exp(-d*2.4)*P);
   col+=vec3(.05,.02,.17)*smoothstep(1.1,.0,length(p-L.xy));
   // glow around the globe
-  float gr=length(p-G.xy)/G.z; col+=vec3(.20,.10,.62)*(exp(-abs(gr-1.02)*7.)*.30+smoothstep(1.,.0,gr)*.10)*(1.-S)*(.4+.6*P);
+  float gr=length(p-G.xy)/G.z; col+=vec3(.20,.10,.62)*(exp(-abs(gr-1.02)*7.)*.30+smoothstep(1.,.0,gr)*.10)*(1.-smoothstep(.0,.4,X))*(.4+.6*P);
   // sheet: a slightly bent plane, found by ray casting
-  mat3 W=rz(-.075)*ry(-.34+(m.x-L.x)*.10)*rx(.13-(m.y-L.y)*.09);
+  mat3 W=rz(-.075)*ry(-.24+(m.x-L.x)*.07)*rx(.09-(m.y-L.y)*.06);
   vec3 ro=vec3(0,0,2.4), rd=normalize(vec3(p,-1.6)); ro.xy-=vec2(0);
   vec3 c0=vec3(L.xy*1.5,0.); vec3 o=(ro-c0)*W, r=rd*W; // W transpose applied
   float z=0.; vec3 q; for(int i=0;i<5;i++){ float t=(z-o.z)/r.z; q=o+r*t; z=.055*sin(q.x*2.3+q.y*1.1+T*.35)+.03*sin(q.y*3.1-T*.27); }
@@ -63,7 +63,7 @@ void main(){
   float bend=cos(q.x*2.3+q.y*1.1+T*.35)*.12;
   vec3 a=texture2D(A,clamp(uv,0.,1.),-.6).rgb; vec2 ink=texture2D(B,clamp(uv,0.,1.),-.6).rg;
   float grain=.97+.03*hash(floor(uv*900.));
-  vec3 paper=a*grain*(vec3(.105,.088,.20)*(1.+bend)+vec3(.36,.235,1.02)*lamp*(1.05+bend));
+  vec3 paper=a*grain*(vec3(.21,.17,.45)*(1.+bend)+vec3(.36,.235,1.02)*lamp*(1.05+bend));
   float ex=smoothstep(.10,.55,lamp);
   vec3 glow=vec3(.886,1.,.31);
   paper=mix(paper,glow*1.04,ink.r*ex); paper+=glow*ink.g*ex*.34;
@@ -97,10 +97,10 @@ function letters() {
   }
   // Give every character of the sheet a letter from the globe, the same one where possible. The rest melt into the paper.
   const pool = list.map((_, i) => i).sort(() => Math.random() - 0.5), free = new Set(pool), take = (ch, kind) => { let any = -1; for (const i of free) if (list[i].kind === kind) { if (list[i].ch === ch) { free.delete(i); return i; } if (any < 0) any = i; } free.delete(any); return any; };
-  for (const [s, x, y, size, weight, hid] of LINES) { g.font = `${weight} ${size}px ${F}`; [...s].forEach((ch, i) => { if (ch === ' ' || !at[ch]) return; const j = take(ch, hid ? 1 : 0); if (j < 0) return; const w = g.measureText(ch).width; list[j].to = [(x + g.measureText(s.slice(0, i)).width + w / 2) / PW, (y - size * 0.35) / PH, size / PH]; }); }
+  for (const [s, x, y, size, weight, hid] of LINES) { g.font = `${weight} ${size}px ${F}`; [...s].forEach((ch, i) => { if (ch === ' ' || !at[ch]) return; const j = take(ch, hid ? 1 : 0); if (j < 0) return; const w = g.measureText(ch).width; list[j].to = [(x + g.measureText(s.slice(0, i)).width + w / 2) / PW, (y - size * 0.35) / PH, size / PH]; list[j].next = ch; }); }
   const v = new Float32Array(list.length * 4 * 12), ix = new Uint16Array(list.length * 6); let o = 0;
   list.forEach((l, i) => {
-    const a = Math.random(), b = Math.random(), to = l.to || [0.04 + Math.random() * 0.92, 0.03 + Math.random() * 0.94, 0.012], [cx, cy] = at[l.ch];
+    const a = Math.random(), b = Math.random(), to = l.to || [0.04 + Math.random() * 0.92, 0.03 + Math.random() * 0.94, 0.012], [cx, cy] = at[l.ch].map((c, q) => c + 16 * at[l.next || l.ch][q]); // now + 16 × the glyph it lands as
     for (const [qx, qy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { v.set([qx, qy, cx, cy, l.lat, l.lon, l.em, ...to, a, b * 0.98 + (l.kind ? 1 : 0) + (l.to ? 2 : 0)], o); o += 12; }
     ix.set([0, 1, 2, 0, 2, 3].map((q) => q + i * 4), i * 6);
   });
@@ -115,19 +115,19 @@ void main(){
   const float K=${(CELL / FS / 2).toFixed(4)};
   vec3 n=vec3(cos(lat)*sin(lon),sin(lat),cos(lat)*cos(lon)), e=vec3(cos(lon),0.,-sin(lon)), u=cross(n,e);
   mat3 B=rz(.30)*rx(-.20+(M.y-G.y)*.35)*ry((M.x-G.x)*-.35);
-  float Rw=G.z*1.5, t=smoothstep(0.,1.,clamp(X*2.2-r1*1.2,0.,1.)), sp=1.+(1.-I)*(.4+r2*2.6);
+  float Rw=G.z*1.5, t=smoothstep(0.,1.,clamp(X*2.4-r1*.85,0.,1.)), sp=1.+(1.-I)*(.4+r2*2.6);
   vec3 nb=B*n, gc=vec3(G.xy*1.5,0.), A=gc+Rw*(nb*sp), Ao=B*(e*a0.x+u*a0.y)*em*K*Rw;
-  mat3 W=rz(-.075)*ry(-.34+(M.x-L.x)*.10)*rx(.13-(M.y-L.y)*.09); vec2 s=vec2(L.z*.747,L.z);
+  mat3 W=rz(-.075)*ry(-.24+(M.x-L.x)*.07)*rx(.09-(M.y-L.y)*.06); vec2 s=vec2(L.z*.747,L.z);
   vec3 q=vec3((tuv.x*2.-1.)*s.x,(1.-tuv.y*2.)*s.y,0.); q.z=.055*sin(q.x*2.3+q.y*1.1+T*.35)+.03*sin(q.y*3.1-T*.27);
   vec3 C=vec3(L.xy*1.5,0.)+W*q, Co=W*vec3(a0.xy*ts*2.*L.z*K,0.);
   float arc=sin(3.14159*t); vec3 c=mix(A,C,t)+(nb*(.10+.55*r2)+vec3(sin(r1*40.+t*4.),cos(r2*50.+t*4.),0.)*.13)*arc;
   float sw=arc*(r1-.5)*5.; vec3 off=mix(Ao,Co,t); off.xy=mat2(cos(sw),sin(sw),-sin(sw),cos(sw))*off.xy;
   vec2 pc=proj(c), p=proj(c+off); gl_Position=vec4(p.x*2.*R.y/R.x,p.y*2.,0.,1.);
   vec2 dir=vec2(cos(.10),sin(.10))*L.w; float d=seg(pc,M-dir,M+dir), lamp=(exp(-d*d*20.)+.16*exp(-d*3.2))*P;
-  float front=mix(smoothstep(-.35,.55,nb.z)*.93+.07,1.,t), on=smoothstep(.0,.5,I)*(1.-smoothstep(.80,.97,X))*mix(1.-smoothstep(.55,.98,t),1.,land);
+  float front=mix(smoothstep(-.35,.55,nb.z)*.93+.07,1.,t), on=smoothstep(.0,.5,I)*(1.-smoothstep(.82,.95,X))*mix(1.-smoothstep(.55,.98,t),1.,land);
   vec3 plain=mix(vec3(.36,.27,.86),vec3(.74,.64,1.),clamp(lamp*1.2,0.,1.))*(.34+.62*lamp), hot=vec3(.886,1.,.31);
   float h=order*smoothstep(.13,.42,lamp+t*.5); vC=vec4(mix(plain,hot,h),h)*front*on;
-  vU=(a0.zw+vec2(a0.x*.5+.5,.5-a0.y*.5))/vec2(16.,8.);
+  vec2 to=floor(a0.zw/16.); vU=((t<.5?a0.zw-to*16.:to)+vec2(a0.x*.5+.5,.5-a0.y*.5))/vec2(16.,8.);
 }`;
 const LF = 'precision mediump float; uniform sampler2D A; varying vec2 vU; varying vec4 vC; void main(){ gl_FragColor=vC*texture2D(A,vU,-.7).r; }';
 
@@ -153,14 +153,14 @@ function room() {
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, lt.atlas); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   const lu = Object.fromEntries(['R', 'M', 'T', 'P', 'X', 'I', 'L', 'G', 'A'].map((n) => [n, gl.getUniformLocation(lp, n)])), la = ['a0', 'a1', 'a2'].map((n) => gl.getAttribLocation(lp, n)), qa = gl.getAttribLocation(pr, 'a'), count = lt.ix.length;
   gl.useProgram(lp); gl.uniform1i(lu.A, 2); gl.useProgram(pr); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // plain letters add light, glowing ones cover
-  const u = Object.fromEntries(['R', 'M', 'T', 'P', 'S', 'G', 'L', 'A', 'B'].map((n) => [n, gl.getUniformLocation(pr, n)])); gl.uniform1i(u.A, 0); gl.uniform1i(u.B, 1);
+  const u = Object.fromEntries(['R', 'M', 'T', 'P', 'S', 'X', 'G', 'L', 'A', 'B'].map((n) => [n, gl.getUniformLocation(pr, n)])); gl.uniform1i(u.A, 0); gl.uniform1i(u.B, 1);
 
-  let L, G, W, H, X = 0, lastS = 0, pos = [0, 0.9], goal = null, seen = true, raf = 0, t0 = performance.now(), last = -1e9, power = calm ? 1 : 0;
+  let L, G, W, H, X = 0, want = 0, lastS = 0, pos = [0, 0.9], goal = null, seen = true, raf = 0, t0 = performance.now(), last = -1e9, power = calm ? 1 : 0;
   // Slow, large screens drop resolution instead of dropping frames.
   let q = Math.min(devicePixelRatio || 1, 1.5), slow = 0, prev = 0;
   const size = () => {
     W = hero.clientWidth; H = hero.clientHeight; cv.width = Math.round(W * q); cv.height = Math.round(H * q); gl.viewport(0, 0, cv.width, cv.height); 
-    const a = W / H; L = a > 1.05 ? [Math.min(a * 0.255, 0.5), 0.0, 0.8, 0.27] : [a * 0.12, 0.2, 0.52, 0.16]; G = a > 1.05 ? [L[0] * 0.92, 0, Math.min(0.36, a * 0.225)] : [0, 0.19, Math.min(0.235, a * 0.42)]; draw(performance.now());
+    const a = W / H; L = a > 1.05 ? [Math.min(a * 0.255, 0.5), 0.0, Math.min(0.62, a * 0.42), 0.23] : [0, 0.21, Math.min(0.38, a * 0.8), 0.14]; G = a > 1.05 ? [L[0] * 0.95, 0, Math.min(0.36, a * 0.225)] : [0, 0.19, Math.min(0.235, a * 0.42)]; draw(performance.now());
   };
   const rest = (s) => [L[0] * X + G[0] * (1 - X) + Math.sin(s * 0.5) * 0.05, L[1] * X + G[1] * (1 - X) + (L[2] > 0.6 ? -0.05 : -0.014) + Math.sin(s * 0.43) * 0.018];
   // Until the résumé has formed, the page ends at the hero, so a fast scroll waits for it instead of running past.
@@ -170,8 +170,8 @@ function room() {
   const hold = (s, track) => {
     if (calm) return;
     if (scrollY > track + 1) skip = false;
-    if (X < 0.97) formed = Infinity; else if (formed === Infinity) formed = s;
-    if (skip || s - formed > 0.4) start.classList.remove('held'); // a short beat to see the finished sheet
+    if (X < 1) formed = Infinity; else if (formed === Infinity) formed = s;
+    if (skip || s - formed > 0.25) start.classList.remove('held'); // a short beat to see the finished sheet
     else if (s > 0.6 && scrollY <= track + 1) start.classList.add('held');
   };
   document.addEventListener('click', (e) => { if (e.target.closest?.('a[href^="#"]')) release(); }, true);
@@ -183,14 +183,14 @@ function room() {
       // The tube flickers twice as it switches on.
       power = s < 0.25 ? 0 : s < 0.33 ? 0.7 : s < 0.45 ? 0.08 : s < 0.52 ? 0.85 : s < 0.62 ? 0.25 : Math.min(1, 0.6 + (s - 0.62));
     }
-    // Scroll drives the change from globe (0) to sheet (1).
-    const track = hero.parentElement.offsetHeight - H, want = calm ? 1 : Math.min(1, Math.max(0, scrollY / (track * 0.9 || 1)));
-    // Follow the scroll softly and never faster than a set pace, so one flick of the wheel can't burst the globe.
-    const dt = Math.min(0.1, Math.max(0, s - lastS)), move = (want - X) * (1 - Math.exp(-dt * 5)); lastS = s; X = calm || Math.abs(want - X) < 0.0005 ? want : X + Math.max(-0.5 * dt, Math.min(0.5 * dt, move));
+    // The first scroll starts the change from globe (0) to sheet (1); it then plays to the end on its own, so it can't stop halfway.
+    const track = hero.parentElement.offsetHeight - H, dt = Math.min(0.1, Math.max(0, s - lastS)); lastS = s;
+    if (scrollY > H * 0.05) want = 1; else if (scrollY < H * 0.02) want = 0;
+    if (calm) X = 1; else X = want ? Math.min(1, X + dt / (scrollY > track + 1 ? 0.6 : 2.6)) : Math.max(0, X - dt / 1.6);
     hold(s, track);
     const set = (k) => { gl.uniform2f(k.R, cv.width, cv.height); gl.uniform4f(k.L, ...L); gl.uniform3f(k.G, ...G); gl.uniform2f(k.M, ...pos); gl.uniform1f(k.T, calm ? 0 : s); gl.uniform1f(k.P, power); };
     gl.disable(gl.BLEND); gl.useProgram(pr); la.forEach((i) => gl.disableVertexAttribArray(i)); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(qa); gl.vertexAttribPointer(qa, 2, gl.FLOAT, false, 0, 0);
-    set(u); const k = Math.min(1, Math.max(0, (X - 0.66) / 0.3)); gl.uniform1f(u.S, k * k * (3 - 2 * k)); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    set(u); const k = Math.min(1, Math.max(0, (X - 0.76) / 0.18)); gl.uniform1f(u.X, X); gl.uniform1f(u.S, k * k * (3 - 2 * k)); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (X > 0.985) return;
     gl.enable(gl.BLEND); gl.useProgram(lp); gl.disableVertexAttribArray(qa); gl.bindBuffer(gl.ARRAY_BUFFER, vb); la.forEach((i, j) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, j * 16); });
     set(lu); gl.uniform1f(lu.X, X); const f = Math.min(1, Math.max(0, (s - 0.2) / 1.9)); gl.uniform1f(lu.I, 1 - (1 - f) ** 4); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
