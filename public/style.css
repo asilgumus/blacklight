@@ -33,6 +33,8 @@ body.past:has(#start.globe:not([hidden])) .bar{opacity:0;visibility:hidden}
 .hero{height:var(--hh);min-height:620px}#start{--hh:100svh}#start.globe{--hh:140svh}
 .stick{position:sticky;top:0;height:100svh;min-height:620px;overflow:hidden;background:radial-gradient(90% 80% at 70% 50%,#25107a,var(--room))}
 #room{position:absolute;inset:0;width:100%;height:100%}
+.still{position:absolute;right:max(7vw,calc(50vw - 640px));top:50%;height:74%;transform:translateY(-50%) rotate(3deg);box-shadow:0 0 120px #6a4dff80}
+@media (max-aspect-ratio:21/20){.still{right:auto;left:50%;top:9%;height:46%;transform:translateX(-50%) rotate(3deg)}}
 .hero-text{position:relative;height:100%;max-width:1440px;margin:auto;padding:110px clamp(20px,4vw,56px) clamp(40px,8vh,84px);display:flex;flex-direction:column;justify-content:center;pointer-events:none}
 .hero-text>*{pointer-events:auto}
 .hero h1{font-size:clamp(36px,4.3vw,64px);line-height:1.04;max-width:9.5em;letter-spacing:-.03em;pointer-events:none}
