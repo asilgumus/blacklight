@@ -25,8 +25,12 @@ h1,h2{font-weight:560;letter-spacing:-.022em}
 .quiet{background:none;border:0;padding:8px 0;font-weight:540;text-decoration:underline;text-decoration-color:var(--uv);text-decoration-thickness:1.5px;text-underline-offset:6px}
 .quiet:hover{text-decoration-color:#fff}
 
+/* While the globe is on the page the bar stays with the pinned hero, and there is no scrollbar to jump when the page unlocks. */
+html:has(#start.globe:not([hidden])){scrollbar-width:none}
+body:has(#start.globe:not([hidden])) .bar{position:fixed;padding-inline:max(clamp(20px,4vw,56px),calc(50vw - 720px + 56px));transition:opacity .25s,visibility .25s}
+body.past:has(#start.globe:not([hidden])) .bar{opacity:0;visibility:hidden}
 #start.held>:not(.hero){display:none}
-.hero{height:var(--hh);min-height:620px}#start{--hh:100svh}#start.globe{--hh:150svh}
+.hero{height:var(--hh);min-height:620px}#start{--hh:100svh}#start.globe{--hh:140svh}
 .stick{position:sticky;top:0;height:100svh;min-height:620px;overflow:hidden;background:radial-gradient(90% 80% at 70% 50%,#25107a,var(--room))}
 #room{position:absolute;inset:0;width:100%;height:100%}
 .hero-text{position:relative;height:100%;max-width:1440px;margin:auto;padding:110px clamp(20px,4vw,56px) clamp(40px,8vh,84px);display:flex;flex-direction:column;justify-content:center;pointer-events:none}
