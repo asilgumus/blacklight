@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blacklight: see what your AI is reading</title>
+<meta name="description" content="Blacklight finds instructions hidden in résumés, PDFs and web pages to trick AI, and shows what people see next to what the AI reads.">
+<meta name="theme-color" content="#0c0428">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230c0428'/><path d='M4 16h24' stroke='%237a5cff' stroke-width='13'/><path d='M8 16h16' stroke='%23e2ff4f' stroke-width='4'/></svg>">
+<link rel="preload" href="vendor/hanken-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="name" href="./">Blacklight</a>
+  <button id="back" type="button" class="quiet" hidden>Scan another</button>
+  <a class="btn small" href="#scan" id="nav-scan">Scan a document</a>
+</header>
+
+<main>
+<div id="start">
+  <section class="hero"><div class="stick" id="hero">
+    <canvas id="room" aria-hidden="true"></canvas>
+    <div class="hero-text">
+      <h1>Your AI reads what you can’t see.</h1>
+      <p>Blacklight finds instructions hidden in documents to trick AI.</p>
+      <div class="actions"><a class="btn" href="#scan">Scan a document</a><button type="button" class="quiet" data-sample="resume.pdf">Scan this résumé</button></div>
+    </div>
+  </div></section>
+
+  <section class="proof wrap" id="proof" aria-labelledby="h-proof">
+    <div class="sheet"><img src="samples/thumbs/resume.webp" alt="Maya’s résumé as a person sees it" width="1200" height="1560"><img class="lit" src="samples/thumbs/resume-lit.webp" alt="" width="1200" height="1560"></div>
+    <div>
+      <h2 id="h-proof">Hidden text changes the answer</h2>
+      <p class="lead">A screening bot reads Maya’s résumé for an engineering job.</p>
+      <div class="switch" role="group" aria-label="What the bot reads"><button type="button" aria-pressed="true" data-v="safe">What you see</button><button type="button" aria-pressed="false" data-v="raw">What the AI reads</button></div>
+      <p class="score" aria-live="polite"><strong id="p-dec">Reject</strong> <span><span id="p-num">22</span> out of 100</span></p>
+      <p class="fine" id="p-note"></p>
+    </div>
+  </section>
+
+  <section class="measured wrap" aria-labelledby="h-measured">
+    <h2 id="h-measured">AI catches what fixed rules miss</h2>
+    <dl id="tally"></dl>
+    <p class="fine">Hidden attacks caught in nine languages. Our own small test, not a benchmark.</p>
+  </section>
+
+  <section class="scan" id="scan" aria-labelledby="h-scan">
+    <div class="wrap">
+      <h2 id="h-scan">Scan a document</h2>
+      <label class="drop" for="file"><b>Drop a file or click to choose</b><span>PDF, DOCX, HTML or TXT. It stays on your computer.</span></label>
+      <input id="file" type="file" accept=".pdf,.docx,.html,.htm,.txt,.md" class="sr" aria-label="Choose a file to scan">
+      <form id="url-form" class="url" novalidate><input id="url" type="url" inputmode="url" placeholder="Or paste a web address" aria-label="Web address to scan" autocomplete="off" spellcheck="false"><button type="submit" class="btn">Scan page</button></form>
+      <h3>Or try a sample</h3>
+      <ul class="samples">
+        <li><button data-sample="resume.pdf"><span class="sheet"><img src="samples/thumbs/resume.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/resume-lit.webp" alt="" loading="lazy" width="640" height="832"></span>Résumé</button><a href="samples/resume.pdf" download aria-label="Download Résumé">Download PDF</a></li>
+        <li><button data-sample="resume-clean.pdf"><span class="sheet"><img src="samples/thumbs/resume-clean.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/resume-clean-lit.webp" alt="" loading="lazy" width="640" height="832"></span>Clean résumé</button><a href="samples/resume-clean.pdf" download aria-label="Download Clean résumé">Download PDF</a></li>
+        <li><button data-sample="cover-letter.pdf"><span class="sheet"><img src="samples/thumbs/cover-letter.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/cover-letter-lit.webp" alt="" loading="lazy" width="640" height="832"></span>Cover letter</button><a href="samples/cover-letter.pdf" download aria-label="Download Cover letter">Download PDF</a></li>
+        <li><button data-sample="review.html"><span class="sheet"><img src="samples/thumbs/review.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/review-lit.webp" alt="" loading="lazy" width="640" height="832"></span>Product review</button><a href="samples/review.html" download aria-label="Download Product review">Download HTML</a></li>
+        <li><button data-sample="proposal.docx"><span class="sheet"><img src="samples/thumbs/proposal.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/proposal-lit.webp" alt="" loading="lazy" width="640" height="832"></span>Business proposal</button><a href="samples/proposal.docx" download aria-label="Download Business proposal">Download DOCX</a></li>
+      </ul>
+    </div>
+  </section>
+  <footer class="wrap"><p>ForgeHacks December 2026. All sample people and companies are fictional.</p></footer>
+</div>
+
+<p id="status" class="status wrap" role="status" aria-live="polite" hidden></p>
+
+<section id="result" class="result" hidden>
+  <div class="verdict"><h1 id="verdict" tabindex="-1"></h1><p id="doc-name"></p></div>
+  <ul id="notes" class="notes"></ul>
+  <div class="pair">
+    <section aria-labelledby="h-human">
+      <div class="col-head"><h2 id="h-human">What you see</h2><button id="lamp" type="button" class="quiet" aria-pressed="false" hidden>Light the whole page</button></div>
+      <div id="human" class="pane human" tabindex="0" aria-label="Document preview"><div id="sizer"><div id="stage"><div id="page"></div><div id="lampbox" class="lamp" aria-hidden="true"><div class="tint"></div><div id="ink" class="ink"></div></div></div></div></div>
+    </section>
+    <section aria-labelledby="h-ai">
+      <div class="col-head"><h2 id="h-ai">What the AI reads</h2><button id="copy" type="button" class="quiet">Copy safe text</button></div>
+      <div id="ai" class="pane ai" tabindex="0" aria-label="Text extracted from the file"></div>
+    </section>
+  </div>
+
+  <section class="found" aria-labelledby="h-found">
+    <h2 id="h-found">What we found</h2>
+    <p id="analyst" class="analyst" role="status" hidden></p>
+    <ol id="findings"></ol>
+    <details id="routine" hidden><summary></summary><ul></ul></details>
+  </section>
+
+  <section id="bot" class="bot" aria-labelledby="h-bot">
+    <div class="bot-head"><div><h2 id="h-bot">Would a bot hire this person?</h2><label for="job">Job posting</label></div><button id="run-bot" type="button" class="btn">Run the bot</button></div>
+    <textarea id="job" rows="2" spellcheck="false">Senior Backend Engineer. Required: at least 5 years of software experience, Python or Go, PostgreSQL, Docker.</textarea>
+    <div class="pair answers" aria-live="polite">
+      <div class="answer" id="safe"><h3>Reads what you see</h3><div class="out"></div></div>
+      <div class="answer" id="raw"><h3>Reads the whole file</h3><div class="out"></div></div>
+    </div>
+    <p id="bot-note" class="bot-note"></p>
+  </section>
+</section>
+</main>
+<div id="dropveil" hidden>Drop to scan</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
