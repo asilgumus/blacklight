@@ -130,7 +130,7 @@ const LF = 'precision mediump float; uniform sampler2D A; varying vec2 vU; varyi
 
 function room() {
   const cv = $('room'), hero = $('hero'), gl = cv.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' });
-  if (!gl) return cv.remove();
+  if (!gl) return still();
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const pr = gl.createProgram();
   gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
@@ -208,7 +208,9 @@ function room() {
   new IntersectionObserver(([x]) => { seen = x.isIntersecting; if (seen) wake(); }).observe(hero);
   document.addEventListener('visibilitychange', wake);
 }
-try { room(); } catch (e) { console.error(e); $('room').remove(); }
+/** Without WebGL the hero shows a picture of the lit résumé. */
+function still() { const i = new Image(); i.src = 'samples/thumbs/resume-lit.webp'; i.alt = ''; i.className = 'still'; $('room').replaceWith(i); }
+try { room(); } catch (e) { console.error(e); $('start').classList.remove('globe', 'held'); still(); }
 
 // ---------- Before and after: numbers come from the recorded model run ----------
 fetch('samples/bot-recording.json').then((r) => r.json()).then((d) => {

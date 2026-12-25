@@ -10,6 +10,9 @@ const count = (n) => NUM[n] || n;
 let state = null, job = 0;
 // The published site has no local model; everything else works the same.
 const hosted = !/^(localhost|127\.|\[::1\])/.test(location.hostname), REPO = 'https://github.com/asilgumus/blacklight';
+let model = null;
+/** Away from localhost, asks once whether a model is there at all, so that none of its endpoints are called in vain. */
+const hasModel = () => (model ||= hosted ? fetch('api/status').then((r) => r.json()).then((j) => !!j.model).catch(() => false) : Promise.resolve(true));
 
 // ---------- Opening a document ----------
 const readable = (e) => (e?.name === 'PasswordException' ? 'This PDF is password-protected. Remove the password and try again.' : /PDF/.test(e?.name || '') ? 'This PDF looks damaged and couldn’t be opened.' : e?.userMessage || 'The document couldn’t be read. Check that the file isn’t damaged.');
@@ -124,6 +127,7 @@ async function analyse(doc) {
     line.textContent = `The AI analyst is reading ${list.length > 1 ? `hidden passage ${done + 1} of ${list.length}` : 'the hidden passage'}…`;
     let a;
     try {
+      if (!(await hasModel())) throw 0;
       const r = await fetch('api/analyse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: f.text }) });
       if (!r.ok) throw 0;
       a = await r.json();
@@ -220,6 +224,7 @@ new ResizeObserver(fit).observe($('human'));
 let botRun = 0;
 function resetBot() { botRun++; $('run-bot').disabled = false; $('run-bot').textContent = 'Run the bot'; $('bot-note').replaceChildren(); for (const id of ['safe', 'raw']) { $(id).classList.remove('fooled'); $(id).lastElementChild.replaceChildren(el('p', 'wait', 'The bot hasn’t run yet.')); } }
 async function ask(text) {
+  if (!(await hasModel())) throw { userMessage: 'The bot uses a private local model, so it only runs live on your own computer. The sample résumés show a recording.', offline: true };
   const r = await fetch('api/bot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ job: $('job').value, text }) }).catch(() => null);
   const j = await r?.json().catch(() => null);
   if (!r?.ok || !j) throw { userMessage: j?.error || 'The screening bot isn’t reachable.', offline: !r || [404, 405, 503].includes(r.status) };
