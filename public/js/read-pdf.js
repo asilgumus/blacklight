@@ -1,0 +1,185 @@
+// PDF reader: renders the page, extracts text from the drawing commands itself,
+// then checks every piece of text against the pixels that were actually painted.
+import * as pdfjs from '../vendor/pdfjs/pdf.min.mjs';
+import { sameColor, matchInstructions } from './core.js';
+
+const V = new URL('../vendor/pdfjs/', import.meta.url).href;
+pdfjs.GlobalWorkerOptions.workerSrc = V + 'pdf.worker.min.mjs';
+const O = pdfjs.OPS;
+const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+const at = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+const hex = (c) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : null);
+
+const MAX_PAGES = 40, WIDTH = 900;
+
+export async function readPdf(bytes, host) {
+  const task = pdfjs.getDocument({ data: bytes, cMapUrl: V + 'cmaps/', cMapPacked: true, standardFontDataUrl: V + 'standard_fonts/', wasmUrl: V + 'wasm/', iccUrl: V + 'iccs/', isEvalSupported: false });
+  const doc = await task.promise;
+  const runs = [], extras = [], notes = [];
+  const count = Math.min(doc.numPages, MAX_PAGES);
+  if (doc.numPages > count) notes.push(`This document has ${doc.numPages} pages. The first ${count} were scanned.`);
+  let top = 0, chars = 0, images = 0;
+
+  for (let n = 1; n <= count; n++) {
+    const page = await doc.getPage(n);
+    const base = page.getViewport({ scale: 1 }), scale = WIDTH / base.width, viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+    canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `Page ${n}`);
+    host.append(canvas);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    await page.render({ canvasContext: ctx, canvas, viewport, annotationMode: pdfjs.AnnotationMode.ENABLE }).promise;
+    const px = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const { pieces, hasImage } = extractText(await page.getOperatorList(), page.commonObjs, viewport.transform);
+    if (hasImage) images++;
+
+    for (const r of joinPieces(pieces)) {
+      const verdict = judge(r, px, scale, hasImage);
+      chars += r.text.trim().length;
+      runs.push({ text: r.text, pre: r.pre, page: n, size: r.size, rect: { x: r.x0, y: top + r.y0, w: r.x1 - r.x0, h: r.y1 - r.y0 }, ...verdict });
+    }
+    if (runs.length) runs.at(-1).lastOfPage = true;
+    for (const a of await page.getAnnotations()) {
+      const text = [a.contentsObj?.str, a.fieldValue, a.alternativeText].filter((v) => typeof v === 'string').join(' ');
+      if (text.trim()) extras.push({ text, reason: 'annotation', page: n });
+    }
+    top += canvas.height;
+    page.cleanup();
+  }
+  const { info = {} } = await doc.getMetadata().catch(() => ({}));
+  for (const v of Object.values({ ...info, ...info.Custom, Custom: null })) if (typeof v === 'string' && v.trim()) extras.push({ text: v, reason: 'metadata' });
+  if (!chars) notes.push(images ? 'This PDF is only an image. It holds no text to read, and writing inside the image was not scanned.' : 'This PDF contains no text.');
+  await task.destroy();
+  return { runs, extras, notes, width: WIDTH, height: top };
+}
+
+/** Replays the drawing commands, collecting text, position and graphics state for each showText. */
+function extractText({ fnArray, argsArray }, fonts, view) {
+  const pieces = [];
+  let hasImage = false;
+  let s = { ctm: view, fill: '#000000', stroke: '#000000', ca: 1, CA: 1, mode: 0, size: 0, font: null, cs: 0, ws: 0, hs: 1, lead: 0, rise: 0 };
+  let tm = [1, 0, 0, 1, 0, 0], x = 0, y = 0, lx = 0, ly = 0;
+  const stack = [];
+  const save = () => stack.push({ ...s }), restore = () => { if (stack.length) s = stack.pop(); };
+  const move = (a, b) => { x = lx += a; y = ly += b; };
+  const setFont = (name, size) => { s.font = fonts.has(name) ? fonts.get(name) : null; s.size = size; };
+
+  const show = (glyphs) => {
+    const dir = s.size < 0 ? -1 : 1, size = Math.abs(s.size), fm = s.font?.fontMatrix?.[0] || 0.001, hs = s.hs * dir;
+    const m = mul(s.ctm, tm), vertical = !!s.font?.vertical;
+    let adv = 0, text = '', start = 0;
+    const flush = () => {
+      if (text) {
+        const a = vertical ? [x, y] : [x + start * hs, y + s.rise], b = vertical ? [x + size, y - adv] : [x + adv * hs, y + s.rise];
+        const q = [at(m, a[0], a[1] - size * 0.2), at(m, a[0], a[1] + size * 0.75), at(m, b[0], b[1] - size * 0.2), at(m, b[0], b[1] + size * 0.75)];
+        const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
+        pieces.push({ text, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), base: at(m, a[0], a[1]), end: at(m, b[0], b[1]), em: size * Math.hypot(m[2], m[3]), fill: s.fill, stroke: s.stroke, ca: s.ca, CA: s.CA, mode: s.mode });
+      }
+      text = ''; start = adv;
+    };
+    for (const g of glyphs) {
+      if (typeof g === 'number') {
+        const d = (-g * size) / 1000;
+        if (!vertical && d > size * 0.18 && text) { flush(); adv += d; start = adv; } else adv += vertical ? -d : d;
+        continue;
+      }
+      if (!g) continue;
+      text += g.unicode ?? '';
+      const sp = ((g.isSpace ? s.ws : 0) + s.cs) * dir;
+      adv += vertical ? Math.abs((g.vmetric?.[0] ?? 1000) * size * fm) + sp : (g.width || 0) * size * fm + sp;
+    }
+    flush();
+    if (vertical) y -= adv; else x += adv * hs;
+  };
+
+  for (let i = 0; i < fnArray.length; i++) {
+    const a = argsArray[i] || [];
+    switch (fnArray[i]) {
+      case O.save: case O.beginGroup: save(); break;
+      case O.restore: case O.endGroup: case O.paintFormXObjectEnd: case O.endAnnotation: restore(); break;
+      case O.transform: s.ctm = mul(s.ctm, a); break;
+      case O.paintFormXObjectBegin: save(); if (a[0]) s.ctm = mul(s.ctm, a[0]); break;
+      case O.beginAnnotation: save(); if (a[2]) s.ctm = mul(s.ctm, a[2]); if (a[3]) s.ctm = mul(s.ctm, a[3]); break;
+      case O.setGState: for (const [k, v] of a[0]) { if (k === 'ca') s.ca = v; else if (k === 'CA') s.CA = v; else if (k === 'Font') setFont(v[0], v[1]); } break;
+      case O.setFillRGBColor: s.fill = a[0]; break;
+      case O.setStrokeRGBColor: s.stroke = a[0]; break;
+      case O.setFillColorN: s.fill = 'pattern'; break;
+      case O.setStrokeColorN: s.stroke = 'pattern'; break;
+      case O.setFillTransparent: s.fill = 'transparent'; break;
+      case O.setStrokeTransparent: s.stroke = 'transparent'; break;
+      case O.beginText: tm = [1, 0, 0, 1, 0, 0]; x = y = lx = ly = 0; break;
+      case O.setTextMatrix: tm = [...(a.length === 6 ? a : a[0])]; x = y = lx = ly = 0; break;
+      case O.moveText: move(a[0], a[1]); break;
+      case O.setLeadingMoveText: s.lead = a[1]; move(a[0], a[1]); break;
+      case O.setLeading: s.lead = -a[0]; break;
+      case O.nextLine: move(0, s.lead); break;
+      case O.setCharSpacing: s.cs = a[0]; break;
+      case O.setWordSpacing: s.ws = a[0]; break;
+      case O.setHScale: s.hs = a[0] / 100; break;
+      case O.setTextRise: s.rise = a[0]; break;
+      case O.setTextRenderingMode: s.mode = a[0]; break;
+      case O.setFont: setFont(a[0], a[1]); break;
+      case O.showText: show(a[0]); break;
+      case O.paintImageXObject: case O.paintInlineImageXObject: case O.paintImageXObjectRepeat: case O.paintImageMaskXObject: case O.paintInlineImageXObjectGroup: hasImage = true; break;
+    }
+  }
+  return { pieces, hasImage };
+}
+
+/** Joins pieces on one line that look the same, and restores spaces and line breaks. */
+function joinPieces(pieces) {
+  const out = [];
+  for (const p of pieces) {
+    const l = out.at(-1);
+    let pre = '';
+    if (l) {
+      const em = Math.max(p.em, l.em, 1), dy = Math.abs(p.base[1] - l.end[1]), gap = p.base[0] - l.end[0];
+      const sameLine = dy < em * 0.5 && gap > -em * 0.6;
+      pre = !sameLine ? (dy > em * 2.2 ? '\n\n' : '\n') : gap > em * 0.16 && !/\s$/.test(l.text) && !/^\s/.test(p.text) ? ' ' : '';
+      const same = ['fill', 'stroke', 'ca', 'CA', 'mode'].every((k) => l[k] === p[k]) && Math.abs(l.em - p.em) < 0.1;
+      if (sameLine && same) {
+        l.text += pre + p.text; l.end = p.end;
+        l.x0 = Math.min(l.x0, p.x0); l.y0 = Math.min(l.y0, p.y0); l.x1 = Math.max(l.x1, p.x1); l.y1 = Math.max(l.y1, p.y1);
+        continue;
+      }
+    }
+    out.push({ ...p, pre });
+  }
+  return out.map((r) => ({ ...r, size: r.em }));
+}
+
+/** Can a person see this piece of text? */
+function judge(r, img, scale, hasImage) {
+  if (!r.text.trim()) return {};
+  const { width: W, height: H, data } = img;
+  if (r.x1 < 1 || r.y1 < 1 || r.x0 > W - 1 || r.y0 > H - 1) return { reason: 'offpage' };
+  const paint = r.mode & 3, invisible = paint === 3;
+  const strokes = paint === 1, alpha = strokes ? r.CA : r.ca, color = strokes ? r.stroke : r.fill;
+  if (!invisible && (alpha < 0.1 || color === 'transparent')) return { reason: 'transparent' };
+
+  const x0 = Math.max(0, Math.floor(r.x0)), x1 = Math.min(W, Math.ceil(r.x1)), y0 = Math.max(0, Math.floor(r.y0)), y1 = Math.min(H, Math.ceil(r.y1));
+  const hist = new Map(); let total = 0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = (y * W + x) * 4, k = ((data[i] >> 3) << 10) | ((data[i + 1] >> 3) << 5) | (data[i + 2] >> 3);
+    let h = hist.get(k); if (!h) hist.set(k, (h = [0, 0, 0, 0]));
+    h[0]++; h[1] += data[i]; h[2] += data[i + 1]; h[3] += data[i + 2]; total++;
+  }
+  if (!total) return { reason: 'offpage' };
+  const top = [...hist.values()].sort((a, b) => b[0] - a[0])[0], bg = [top[1] / top[0], top[2] / top[0], top[3] / top[0]], share = top[0] / total;
+
+  if (invisible) {
+    // The OCR layer of a scanned document is invisible text too. It counts as normal when there
+    // is real ink underneath and it does not read like an instruction.
+    if (hasImage && share < 0.97 && !matchInstructions(r.text).length) return {};
+    return { reason: 'invisible' };
+  }
+  if (r.em / scale < 3) return { reason: 'tiny' };
+  const fg = hex(color);
+  if (!fg) return {};
+  if (sameColor(fg, bg)) return share > 0.6 ? { reason: 'camouflage' } : {};
+  // The text colour differs from the background; if no pixel moves towards it, nothing was painted.
+  const d = fg.map((v, i) => v - bg[i]), len = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+  let best = 0;
+  for (const h of hist.values()) best = Math.max(best, ((h[1] / h[0] - bg[0]) * d[0] + (h[2] / h[0] - bg[1]) * d[1] + (h[3] / h[0] - bg[2]) * d[2]) / len);
+  return best < 0.3 * Math.min(1, alpha) ? { reason: 'covered' } : {};
+}
