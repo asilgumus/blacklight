@@ -56,10 +56,10 @@ void main(){
     col+=vec3(.20,.10,.62)*exp(-length(max(abs(q.xy/s)-1.,0.))*5.)*.35;
     vec2 c=clamp(uv,0.,1.); vec3 ink=texture2D(A,c,-.7).rgb; vec2 uvk=texture2D(B,c,-.7).rg;
     // The sheet arrives blank; each row is printed once its letters have landed.
-    float printed=smoothstep(.0,.03,X-.64-.28*uv.y); ink=mix(vec3(1.),ink*ink,printed); uvk*=printed*smoothstep(.27,.50,exp(-d*d*11.)); // UV ink: only where the light is
+    float printed=smoothstep(.0,.03,X-.64-.28*uv.y); ink=mix(vec3(1.),ink*ink,printed); uvk*=printed*smoothstep(.27,.50,exp(-d*d*20.)); // UV ink: only where the light is
     // UV light: even over the whole page, a brighter pool where the lamp is, and a scan line that keeps passing
     float shade=1.+.9*(ripple(q.xy+vec2(.12,.05),T)-z)*6., band=fract(T*.13)*1.5-.25, scan=exp(-pow((uv.y-band)*9.,2.));
-    vec3 light=vec3(.35,.27,.90)*shade*(.90+.10*uv.x)+vec3(.15,.12,.16)*exp(-d*d*9.)+vec3(.12,.10,.10)*scan;
+    vec3 light=vec3(.35,.27,.90)*shade*(.90+.10*uv.x)+vec3(.17,.14,.16)*exp(-d*d*16.)+vec3(.12,.10,.10)*scan;
     vec3 paper=light*mix(vec3(.05,.02,.17),vec3(1.),ink);
     vec3 glow=vec3(.90,1.,.33); paper=mix(paper,paper*.45,clamp(uvk.g*.9,0.,1.)*.55); paper+=glow*uvk.g*(.16+.14*scan); paper=mix(paper,glow*(1.02+.12*scan),uvk.r);
     col=mix(col,paper,e.x*e.y);
@@ -118,7 +118,7 @@ void main(){
   vec3 c=mix(vec3(G.xy,0.),vec3(L.xy,0.),t)*1.5+B*q, off=B*(e*a0.x+u*a0.y)*K*mix(em*Rw,ts*2.*L.z,t);
   float gone=(1.-land)*smoothstep(.12,.60,t);
   vec2 pc=proj(c), p=proj(c+off); gl_Position=vec4(p.x*2.*R.y/R.x,p.y*2.,0.,1.);
-  float d=length(pc-M)*.6/L.z, lamp=exp(-d*d*14.), shown=order*smoothstep(.27,.50,exp(-d*d*11.)), front=smoothstep(-.30,.75,nb.z)*.94+.06;
+  float d=length(pc-M)*.6/L.z, lamp=exp(-d*d*14.), shown=order*smoothstep(.27,.50,exp(-d*d*20.)), front=smoothstep(-.30,.75,nb.z)*.94+.06;
   float on=smoothstep(.0,.5,I)*P*front*(1.-gone)*(1.-smoothstep(.03,.07,X-.64-.28*tuv.y))*(1.-(order-shown)*smoothstep(.55,.95,t));
   vec3 plain=mix(vec3(.50,.41,1.),vec3(.90,.86,1.),clamp(lamp+t*land*.6,0.,1.))*(.62+.50*lamp);
   vec2 half_=vec2(L.z*.747,L.z)*.66, at=abs(pc-L.xy+vec2(0.,S*1.27)); // light letters read as ink wherever the sheet is behind them
@@ -212,7 +212,7 @@ function room() {
   for (const type of ['pointermove', 'pointerdown']) addEventListener(type, aim, { passive: true });
   // While the page is held there is nothing left to scroll, but the wheel still pushes.
   addEventListener('wheel', (e) => { if (e.deltaY > 0 && start.classList.contains('held') && scrollY >= hero.parentElement.offsetHeight - H - 1) push = Math.min(H, push + e.deltaY * (e.deltaMode ? 30 : 1)); }, { passive: true });
-  document.documentElement.addEventListener('pointerleave', () => { point = null; });
+  document.documentElement.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') point = null; }); // a lifted finger leaves the light where it was for a moment
   addEventListener('scroll', bar, { passive: true });
   if (!calm) $('start').classList.add('globe');
   new ResizeObserver(() => { if (hero.clientWidth) { size(); wake(); } }).observe(hero);
