@@ -182,7 +182,7 @@ function room() {
     if (lastY < 0 ? y > H * 0.01 : dy > 0 && y > H * 0.01) want = 1; else if (y < H * 0.005 || (dy < 0 && y < track * 0.6)) want = 0;
     lastY = y; push = Math.max(-H, Math.min(H, push + dy));
     const go = push * (1 - Math.exp(-step * 9)), speed = step ? go / H / step : 0; push -= go;
-    if (calm) X = 1; else X = want ? Math.min(1, X + step / (y > track + 1 ? 0.8 : 2.7) + Math.min(step / 4, Math.max(0, go) / H * 0.6)) : Math.max(0, X - step / 1.7 - Math.min(step / 4, Math.max(0, -go) / H * 0.6)); // a hard scroll speeds it up, but never rushes it
+    if (calm) X = 1; else X = want ? Math.min(1, X + step / (y > track + 1 ? 1 : 3.4) + Math.min(step / 14, Math.max(0, go) / H * 0.6)) : Math.max(0, X - step / 2.1 - Math.min(step / 14, Math.max(0, -go) / H * 0.6)); // a hard scroll speeds it up, but never rushes it
     spin += go / H * 3.2; [sway] = ease([sway], [Math.max(-1.6, Math.min(1.6, speed * 1.6))], 8);
     if (!calm) text.style.transform = W > H * 1.05 ? `translateY(${-Math.min(y, track) * 0.3}px)` : '';
     // The light follows the pointer while that is on the object, and is what brings out the hidden lines.
