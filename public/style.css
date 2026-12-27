@@ -28,7 +28,7 @@ h1,h2{font-weight:560;letter-spacing:-.022em}
 .hero{height:var(--hh);min-height:620px}#start{--hh:100svh}
 .stick{position:relative;height:100%;min-height:620px;overflow:hidden;background:radial-gradient(90% 80% at 70% 50%,#25107a,var(--room))}
 #room{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .6s}#room.on{opacity:1}
-#torch{position:absolute;left:0;top:0;width:260px;height:640px;margin:-130px 0 0 -130px;transform-origin:130px 130px;overflow:visible;pointer-events:none;opacity:0;will-change:transform;transition:opacity .6s}#room.on~#torch{opacity:1}.stick.held{cursor:none}
+#torch{position:absolute;left:0;top:0;width:400px;height:540px;max-width:none;margin:-10px 0 0 -170px;transform-origin:170px 10px;pointer-events:none;opacity:0;will-change:transform;transition:opacity .6s}#room.on~#torch{opacity:1}.stick.held{cursor:none}
 .still{position:absolute;right:max(7vw,calc(50vw - 640px));top:50%;height:74%;transform:translateY(-50%) rotate(3deg);box-shadow:0 0 120px #6a4dff80}
 @media (max-aspect-ratio:21/20){.still{right:auto;left:50%;top:9%;height:46%;transform:translateX(-50%) rotate(3deg)}}
 .hero-text{position:relative;height:100%;max-width:1440px;margin:auto;padding:110px clamp(20px,4vw,56px) clamp(40px,8vh,84px);display:flex;flex-direction:column;justify-content:center;pointer-events:none}

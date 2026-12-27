@@ -35,21 +35,24 @@ function sheet(uv) {
 const mul = (a, b) => a.map((_, i) => { const c = i - (i % 3), r = i % 3; return a[r] * b[c] + a[r + 3] * b[c + 1] + a[r + 6] * b[c + 2]; });
 const rot = { x: (a) => [1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a)], y: (a) => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)], z: (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1] };
 const pose = (x, y) => mul(mul(rot.z(-0.05), rot.y(-0.2 + x * 0.12)), rot.x(0.05 - y * 0.09));
-// R: resolution, M: the light, W: the sheet's rotation, T: time, L: the sheet's centre and half height, A and B: the two inks.
+// R: resolution, M: where the torch points, K: the direction of its beam, W: the sheet's rotation, T: time, L: the sheet's centre and half height, A and B: the two inks.
 const FRAG = `precision highp float;
-uniform vec2 R, M; uniform mat3 W; uniform float T; uniform vec3 L; uniform sampler2D A, B;
+uniform vec2 R, M, K; uniform mat3 W; uniform float T; uniform vec3 L; uniform sampler2D A, B;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ripple(vec2 q,float t){return .030*sin(q.x*2.3+q.y*1.1+t*.5)+.014*sin(q.y*3.1-t*.4);}
-vec3 sheet(vec2 uv,vec2 q,float z,float d){
-  vec2 c=clamp(uv,0.,1.); vec3 ink=texture2D(A,c,-.7).rgb; vec2 uvk=texture2D(B,c,-.7).rg; ink*=ink; uvk*=smoothstep(.27,.50,exp(-d*d*20.)); // UV ink: only where the light is
+vec3 sheet(vec2 uv,vec2 q,float z,vec2 b){
+  // The beam opens from the lens, which is just below b=0, into an oval: a hot middle, then a softer edge.
+  float d=length(b*vec2(1.,b.y>0.?.80:1.)), cone=smoothstep(.10,.72,normalize(b+vec2(0.,.125)).y);
+  float beam=(.62*exp(-d*d*46.)+.38*smoothstep(.33,.15,d))*cone;
+  vec2 c=clamp(uv,0.,1.); vec3 ink=texture2D(A,c,-.7).rgb; vec2 uvk=texture2D(B,c,-.7).rg; ink*=ink; uvk*=smoothstep(.10,.34,beam); // UV ink: only where the light is
   // UV light: faint over the whole page, a bright pool where the torch points, and a scan line that keeps passing
   float shade=1.+.9*(ripple(q+vec2(.12,.05),T)-z)*6., band=fract(T*.13)*1.5-.25, scan=exp(-pow((uv.y-band)*9.,2.));
-  vec3 light=vec3(.24,.18,.66)*shade*(.90+.10*uv.x)+vec3(.34,.29,.48)*exp(-d*d*17.)+vec3(.12,.10,.10)*scan;
+  vec3 light=vec3(.24,.18,.66)*shade*(.90+.10*uv.x)+vec3(.52,.45,.66)*beam+vec3(.12,.10,.10)*scan;
   vec3 paper=light*mix(vec3(.05,.02,.17),vec3(1.),ink);
   vec3 glow=vec3(.90,1.,.33); paper=mix(paper,paper*.45,clamp(uvk.g*.9,0.,1.)*.55); paper+=glow*uvk.g*(.16+.14*scan); return mix(paper,glow*(1.02+.12*scan),uvk.r);
 }
 void main(){
-  vec2 p=(gl_FragCoord.xy-.5*R)/R.y; float d=length(p-M)*.6/L.z;
+  vec2 p=(gl_FragCoord.xy-.5*R)/R.y; vec2 v=(p-M)*.6/L.z, b=vec2(v.x*K.y-v.y*K.x,dot(v,K));
   // the room: one violet glow behind the sheet
   vec3 col=vec3(.034,.013,.115)+vec3(.13,.06,.46)*exp(-dot(p-L.xy,p-L.xy)*3.4);
   if(abs(p.x-L.x)<L.z*1.15){ // beyond that neither the sheet nor its glow reaches
@@ -60,7 +63,7 @@ void main(){
     vec2 su=max(abs((q.xy-vec2(.03,-.05))/s)-1.,0.); float near=smoothstep(1.15,.95,abs(p.x-L.x)/L.z); col*=1.-.6*exp(-dot(su,su)*60.)*near;
     col+=vec3(.20,.10,.62)*exp(-length(max(abs(q.xy/s)-1.,0.))*5.)*.35*near;
     vec2 e=smoothstep(vec2(0.),vec2(.0025),uv)*smoothstep(vec2(0.),vec2(.0025),1.-uv);
-    col=mix(col,sheet(uv,q.xy,z,d),e.x*e.y);
+    col=mix(col,sheet(uv,q.xy,z,b),e.x*e.y);
   }
   // dust
   for(int i=0;i<2;i++){ float k=float(i); vec2 g=p*(9.+k*7.)+vec2(T*.05*(1.+k),-T*.08); vec2 id=floor(g), off=vec2(hash(id)-.5,hash(id+3.)-.5)*.7; float h=hash(id+k*7.); if(h>.88) col+=vec3(.55,.45,1.)*smoothstep(.05,.0,length(fract(g)-.5-off))*.35*exp(-dot(p-L.xy,p-L.xy)*2.)*(.5+.5*sin(T*1.3+h*40.)); }
@@ -87,7 +90,7 @@ function room() {
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (aniso) gl.texParameteri(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
   });
-  const u = Object.fromEntries(['R', 'M', 'W', 'T', 'L', 'A', 'B'].map((n) => [n, gl.getUniformLocation(pr, n)])); gl.uniform1i(u.A, 0); gl.uniform1i(u.B, 1);
+  const u = Object.fromEntries(['R', 'M', 'K', 'W', 'T', 'L', 'A', 'B'].map((n) => [n, gl.getUniformLocation(pr, n)])); gl.uniform1i(u.A, 0); gl.uniform1i(u.B, 1);
 
   const torch = $('torch'); let swing = 0;
   let L, W, H, t0 = 0, lastS = 0, touch = 0, pos = null, view = [0, 0], point = null, seen = true, raf = 0;
@@ -106,7 +109,8 @@ function room() {
     const was = pos; pos = pos && !calm ? ease(pos, to, near ? 26 : 3) : to; view = ease(view, tilt, 4);
     // The hand holding it is at the lower right, and trails a little behind quick moves.
     if (was && step) [swing] = ease([swing], [Math.max(-14, Math.min(14, (pos[0] - was[0]) / step * 9))], 7);
-    torch.style.transform = `translate(${pos[0] * H + W / 2}px,${H / 2 - pos[1] * H}px) rotate(${-34 - (pos[0] - L[0]) / z * 22 + swing}deg) scale(${z * H / 1120})`;
+    const turn = -34 - (pos[0] - L[0]) / z * 22 + swing; gl.uniform2f(u.K, Math.sin(turn * Math.PI / 180), Math.cos(turn * Math.PI / 180));
+    torch.style.transform = `translate(${pos[0] * H + W / 2}px,${H / 2 - pos[1] * H}px) rotate(${turn}deg) scale(${z * H / 1120})`;
     hero.classList.toggle('held', !!near);
     gl.uniform2f(u.R, cv.width, cv.height); gl.uniform3f(u.L, ...L); gl.uniform2f(u.M, ...pos); gl.uniform1f(u.T, s); gl.uniformMatrix3fv(u.W, false, pose(...view)); gl.drawArrays(gl.TRIANGLES, 0, 3);
     cv.classList.add('on'); // hidden until there is a picture, so that an empty black canvas never shows
