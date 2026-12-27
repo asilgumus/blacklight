@@ -44,7 +44,7 @@ body.past:has(#start.globe:not([hidden])) .bar{opacity:0;visibility:hidden}
 /* Below the hero the room carries on: paper on a violet wall, lit from above. */
 #start{background:radial-gradient(75vw 620px at 26% calc(var(--hh) + 640px),#2b1290,transparent),linear-gradient(var(--room) var(--hh),#120638 60%,#1d0c66)}
 /* Waiting to fly in; set and removed by landing.js. */
-#start{overflow-x:clip}.await{opacity:0}.word{display:inline-block;white-space:nowrap}.word>span{display:inline-block}
+#start{overflow-x:clip}.await{opacity:0}
 @property --sweep{syntax:"<percentage>";inherits:true;initial-value:-14%}
 .sheet{position:relative;display:block;overflow:hidden;background:#fff;border-radius:2px;box-shadow:0 14px 50px #05011a99}
 .sheet img{display:block;width:100%;height:auto}

@@ -34,11 +34,13 @@ function sheet(uv) {
 }
 
 // The sheet's pose and its slow ripple, shared by both shaders so the letters land exactly on the print.
-const POSE = `mat3 rx(float a){float s=sin(a),c=cos(a);return mat3(1,0,0,0,c,-s,0,s,c);} mat3 ry(float a){float s=sin(a),c=cos(a);return mat3(c,0,s,0,1,0,-s,0,c);} mat3 rz(float a){float s=sin(a),c=cos(a);return mat3(c,-s,0,s,c,0,0,0,1);}
-mat3 pose(vec2 v){return rz(-.05)*ry(-.20+v.x*.12)*rx(.05-v.y*.09);}
-float ripple(vec2 q,float t){return .030*sin(q.x*2.3+q.y*1.1+t*.5)+.014*sin(q.y*3.1-t*.4);}`;
+const POSE = `float ripple(vec2 q,float t){return .030*sin(q.x*2.3+q.y*1.1+t*.5)+.014*sin(q.y*3.1-t*.4);}`;
+// Rotations are worked out once per frame here, not per pixel in the shaders (column-major, as GLSL stores them).
+const mul = (a, b) => a.map((_, i) => { const c = i - (i % 3), r = i % 3; return a[r] * b[c] + a[r + 3] * b[c + 1] + a[r + 6] * b[c + 2]; });
+const rot = { x: (a) => [1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a)], y: (a) => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)], z: (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1] };
+const pose = (x, y) => mul(mul(rot.z(-0.05), rot.y(-0.2 + x * 0.12)), rot.x(0.05 - y * 0.09));
 const FRAG = `precision highp float;
-uniform vec2 R, M, V; uniform float T, P, S, X; uniform vec4 L; uniform vec3 G; uniform sampler2D A, B;
+uniform vec2 R, M; uniform mat3 W; uniform float T, P, S, X; uniform vec4 L; uniform vec3 G; uniform sampler2D A, B;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 ${POSE}
 void main(){
@@ -48,7 +50,7 @@ void main(){
   float gr=length(p-G.xy)/G.z; col+=vec3(.24,.13,.78)*(exp(-abs(gr-1.03)*8.)*.34+smoothstep(1.,.2,gr)*.13)*away*P;
   if(S<1. && abs(p.x-L.x)<L.z*1.15){ // beyond that neither the sheet nor its glow reaches
     // the sheet: a slightly rippled plane, found by ray casting
-    mat3 W=pose(V)*rz(S*.22); vec3 o=(vec3(0,0,2.4)-vec3(L.xy*1.5-vec2(0.,S*1.9),0.))*W, r=normalize(vec3(p,-1.6))*W;
+    vec3 o=(vec3(0,0,2.4)-vec3(L.xy*1.5-vec2(0.,S*1.9),0.))*W, r=normalize(vec3(p,-1.6))*W;
     float z=0.; vec3 q; for(int i=0;i<2;i++){ q=o+r*((z-o.z)/r.z); z=ripple(q.xy,T); }
     vec2 s=vec2(L.z*.747,L.z), uv=q.xy/s*.5+.5; uv.y=1.-uv.y;
     vec2 e=smoothstep(vec2(0.),vec2(.0025),uv)*smoothstep(vec2(0.),vec2(.0025),1.-uv);
@@ -65,7 +67,7 @@ void main(){
     col=mix(col,paper,e.x*e.y);
   }
   // dust
-  for(int i=0;i<2;i++){ float k=float(i); vec2 g=p*(9.+k*7.)+vec2(T*.05*(1.+k),-T*.08); vec2 id=floor(g), off=vec2(hash(id)-.5,hash(id+3.)-.5)*.7; float h=hash(id+k*7.); col+=vec3(.55,.45,1.)*step(.88,h)*smoothstep(.05,.0,length(fract(g)-.5-off))*.35*exp(-dot(p-L.xy,p-L.xy)*2.)*P*(.5+.5*sin(T*1.3+h*40.)); }
+  for(int i=0;i<2;i++){ float k=float(i); vec2 g=p*(9.+k*7.)+vec2(T*.05*(1.+k),-T*.08); vec2 id=floor(g), off=vec2(hash(id)-.5,hash(id+3.)-.5)*.7; float h=hash(id+k*7.); if(h>.88) col+=vec3(.55,.45,1.)*smoothstep(.05,.0,length(fract(g)-.5-off))*.35*exp(-dot(p-L.xy,p-L.xy)*2.)*P*(.5+.5*sin(T*1.3+h*40.)); }
   col+=(hash(gl_FragCoord.xy+fract(T))-.5)/150.;
   gl_FragColor=vec4(col,1.);
 }`;
@@ -102,7 +104,7 @@ function letters() {
   });
   return { atlas: c, v, ix };
 }
-const LV = `attribute vec4 a0, a1, a2; uniform vec2 R, M, V; uniform float T, P, S, X, I, Q; uniform vec4 L; uniform vec3 G; varying vec2 vU; varying vec4 vC;
+const LV = `attribute vec4 a0, a1, a2; uniform vec2 R, M; uniform mat3 B, W; uniform float T, P, S, X, I, Q; uniform vec4 L; uniform vec3 G; varying vec2 vU; varying vec4 vC;
 ${POSE}
 vec2 proj(vec3 w){return w.xy*1.6/(2.4-w.z);}
 void main(){
@@ -111,11 +113,12 @@ void main(){
   // The globe draws back beside the blank sheet; its letters then stream over and settle in the order one would write them.
   // t: 0 on the globe, 1 on the page.
   float k=clamp((X-.21-.40*tuv.y-.04*tuv.x-.03*r1)/.29,0.,1.), t=land*k*k*(3.-2.*k), air=sin(3.14159*t);
-  mat3 B=rz(.30)*rx(-.20+V.y*.16)*ry(-V.x*.22), W=pose(V); float Rw=G.z*1.5*(1.+(1.-I)*(.25+r2*1.2));
+  float Rw=G.z*1.5*(1.+(1.-I)*(.25+r2*1.2));
   vec2 s=vec2(L.z*.747,L.z), fl=vec2(tuv.x*2.-1.,1.-tuv.y*2.)*s;
   vec3 n=vec3(cos(lat)*sin(lon),sin(lat),cos(lat)*cos(lon)), e=vec3(cos(lon),0.,-sin(lon)), u=cross(n,e), nb=B*n;
   vec3 A=vec3(G.xy*1.5,0.)+Rw*nb, C=vec3(L.xy*1.5,0.)+W*vec3(fl,ripple(fl,T)), c=mix(A,C,t); c+=vec3(.05*(r1-.5),.01+.26*tuv.y+.07*(r2-.5),.36)*air;
-  float face=smoothstep(.0,.35,t); vec3 off=mix(B*(e*a0.x+u*a0.y),W*vec3(a0.xy,0.),face)*K*mix(em*G.z*1.5,ts*2.*L.z,t);
+  float face=smoothstep(.0,.35,t), turn=mix(1.,abs(cos(3.14159*t)),land); // edge-on halfway, where the letter becomes the one it lands as
+  vec3 off=mix(B*(e*a0.x*turn+u*a0.y),W*vec3(a0.x*turn,a0.y,0.),face)*K*mix(em*G.z*1.5,ts*2.*L.z,t);
   float gone=(1.-land)*smoothstep(.0,.10,X-.24-.42*tuv.y-.10*r1);
   vec2 pc=proj(c), p=proj(c+off); gl_Position=vec4(p.x*2.*R.y/R.x,p.y*2.,0.,1.);
   float d=length(pc-M)*.6/L.z, lamp=exp(-d*d*14.), shown=order*smoothstep(.27,.50,exp(-d*d*20.)), front=mix(smoothstep(-.30,.75,nb.z)*.94+.06,1.,smoothstep(.0,.25,t));
@@ -141,20 +144,20 @@ function room() {
     const k2 = document.createElement('canvas'); k2.width = k2.height = 2048; const g2 = k2.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(c, 0, 0, 2048, 2048);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, k2); gl.generateMipmap(gl.TEXTURE_2D);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (aniso) gl.texParameteri(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (aniso) gl.texParameteri(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
   });
   // Second program: the letters, added on top of the room.
   const quad = gl.getParameter(gl.ARRAY_BUFFER_BINDING), lp = gl.createProgram(), lt = letters(), vb = gl.createBuffer(), ib = gl.createBuffer();
   gl.attachShader(lp, sh(gl.VERTEX_SHADER, LV)); gl.attachShader(lp, sh(gl.FRAGMENT_SHADER, LF)); gl.linkProgram(lp);
   gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, lt.v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, lt.ix, gl.STATIC_DRAW);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, lt.atlas); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  const lu = Object.fromEntries(['R', 'M', 'V', 'T', 'P', 'S', 'X', 'I', 'Q', 'L', 'G', 'A'].map((n) => [n, gl.getUniformLocation(lp, n)])), la = ['a0', 'a1', 'a2'].map((n) => gl.getAttribLocation(lp, n)), qa = gl.getAttribLocation(pr, 'a'), count = lt.ix.length;
+  const lu = Object.fromEntries(['R', 'M', 'B', 'W', 'T', 'P', 'S', 'X', 'I', 'Q', 'L', 'G', 'A'].map((n) => [n, gl.getUniformLocation(lp, n)])), la = ['a0', 'a1', 'a2'].map((n) => gl.getAttribLocation(lp, n)), qa = gl.getAttribLocation(pr, 'a'), count = lt.ix.length;
   gl.useProgram(lp); gl.uniform1i(lu.A, 2); gl.useProgram(pr); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // plain letters add light, glowing ones cover
-  const u = Object.fromEntries(['R', 'M', 'V', 'T', 'P', 'S', 'X', 'G', 'L', 'A', 'B'].map((n) => [n, gl.getUniformLocation(pr, n)])); gl.uniform1i(u.A, 0); gl.uniform1i(u.B, 1);
+  const u = Object.fromEntries(['R', 'M', 'W', 'T', 'P', 'S', 'X', 'G', 'L', 'A', 'B'].map((n) => [n, gl.getUniformLocation(pr, n)])); gl.uniform1i(u.A, 0); gl.uniform1i(u.B, 1);
 
-  let L, G0, G1, G, W, H, X = 0, want = 0, lastS = 0, lastY = -1, push = 0, spin = 0, sway = 0, touch = 0, pos = [0, 0], view = [0, 0], point = null, seen = true, raf = 0, t0 = performance.now(), power = calm ? 1 : 0;
+  let L, G0, G1, G, W, H, X = 0, want = 0, lastS = 0, lastY = -1, push = 0, vel = 0, rate = 0, spin = 0, sway = 0, touch = 0, pos = [0, 0], view = [0, 0], point = null, seen = true, raf = 0, t0 = performance.now(), power = calm ? 1 : 0;
   // Slow, large screens drop resolution instead of dropping frames.
-  let limit = 2.9e6, slow = 0, prev = 0;
+  let limit = 2.1e6, slow = 0, prev = 0, tick = 17; // tick: the screen's own frame time, the shortest seen lately
   const size = () => {
     W = hero.clientWidth; H = hero.clientHeight; const q = Math.min(devicePixelRatio || 1, 2, Math.sqrt(limit / (W * H))); cv.width = Math.round(W * q); cv.height = Math.round(H * q); gl.viewport(0, 0, cv.width, cv.height); 
     const a = W / H; L = a > 1.05 ? [Math.min(a * 0.255, 0.5), 0.0, Math.min(0.6, a * 0.4), 0] : [0, 0.175, Math.min(0.345, a * 0.74), 0]; G0 = a > 1.05 ? [L[0] * 0.94, 0, Math.min(0.335, a * 0.205)] : [0, 0.19, Math.min(0.235, a * 0.42)]; G1 = a > 1.05 ? [L[0] - L[2] * 0.8, 0.28, L[2] * 0.24] : [L[2] * 0.42, 0.34, L[2] * 0.26]; draw(performance.now());
@@ -181,9 +184,10 @@ function room() {
     const track = hero.parentElement.offsetHeight - H, y = scrollY, dy = lastY < 0 ? 0 : y - lastY;
     if (lastY < 0 ? y > H * 0.01 : dy > 0 && y > H * 0.01) want = 1; else if (y < H * 0.005 || (dy < 0 && y < track * 0.6)) want = 0;
     lastY = y; push = Math.max(-H, Math.min(H, push + dy));
-    const go = push * (1 - Math.exp(-step * 9)), speed = step ? go / H / step : 0; push -= go;
-    if (calm) X = 1; else X = want ? Math.min(1, X + step / (y > track + 1 ? 1 : 3.4) + Math.min(step / 14, Math.max(0, go) / H * 0.6)) : Math.max(0, X - step / 2.1 - Math.min(step / 14, Math.max(0, -go) / H * 0.6)); // a hard scroll speeds it up, but never rushes it
-    spin += step * 0.42 + go / H * 3.2; [sway] = ease([sway], [Math.max(-1.6, Math.min(1.6, speed * 1.6))], 8);
+    const go = push * (1 - Math.exp(-step * 9)), speed = step ? go / H / step : 0; push -= go; [vel] = ease([vel], [speed], 7); // wheel ticks become one even speed
+    [rate] = ease([rate], [want ? (y > track + 1 ? 1 : 1 / 3.3) + Math.min(0.07, Math.max(0, vel) * 0.6) : -1 / 2.1 - Math.min(0.07, Math.max(0, -vel) * 0.6)], 6); // a hard scroll speeds it up a little; it never starts, stops or turns abruptly
+    if (calm) X = 1; else { X = Math.min(1, Math.max(0, X + rate * step)); if (X === (want ? 1 : 0)) rate = 0; }
+    spin += step * (0.42 + Math.max(-2.5, Math.min(2.5, vel * 2.6))); [sway] = ease([sway], [Math.max(-0.7, Math.min(0.7, vel * 0.7))], 5);
     if (!calm) text.style.transform = W > H * 1.05 ? `translateY(${-Math.min(y, track) * 0.3}px)` : '';
     const back = Math.min(1, X / 0.3), b3 = back * back * (3 - 2 * back); G = G0.map((v, i) => v + (G1[i] - v) * b3);
     // The light follows the pointer while that is on the object, and is what brings out the hidden lines.
@@ -193,17 +197,21 @@ function room() {
     pos = ease(pos, to, near ? 16 : 3); view = ease(view, calm ? [0, 0] : tilt, 4);
     if (!calm) power = Math.min(1, Math.max(0, s / 0.9));
     hold(s, track); bar();
-    const set = (k) => { gl.uniform2f(k.R, cv.width, cv.height); gl.uniform4f(k.L, ...L); gl.uniform3f(k.G, ...G); gl.uniform2f(k.M, ...pos); gl.uniform2f(k.V, view[0], view[1] - sway); gl.uniform1f(k.T, calm ? 0 : s); gl.uniform1f(k.P, power); };
+    const set = (k) => { gl.uniform2f(k.R, cv.width, cv.height); gl.uniform4f(k.L, ...L); gl.uniform3f(k.G, ...G); gl.uniform2f(k.M, ...pos); gl.uniform1f(k.T, calm ? 0 : s); gl.uniform1f(k.P, power); };
     gl.disable(gl.BLEND); gl.useProgram(pr); la.forEach((i) => gl.disableVertexAttribArray(i)); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(qa); gl.vertexAttribPointer(qa, 2, gl.FLOAT, false, 0, 0);
-    set(u); const k = Math.min(1, Math.max(0, (X - 0.02) / 0.34)), away = (1 - k) ** 3; gl.uniform1f(u.X, X); gl.uniform1f(u.S, away); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const k = Math.min(1, Math.max(0, (X - 0.02) / 0.34)), away = (1 - k) ** 3, tip = view[1] - sway, W3 = pose(view[0], tip);
+    set(u); gl.uniformMatrix3fv(u.W, false, mul(W3, rot.z(away * 0.22))); gl.uniform1f(u.X, X); gl.uniform1f(u.S, away); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (X === 1) return;
     gl.enable(gl.BLEND); gl.useProgram(lp); gl.disableVertexAttribArray(qa); gl.bindBuffer(gl.ARRAY_BUFFER, vb); la.forEach((i, j) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, j * 16); });
-    set(lu); gl.uniform1f(lu.X, X); gl.uniform1f(lu.S, away); gl.uniform1f(lu.Q, spin % (2 * Math.PI)); const f = Math.min(1, Math.max(0, (s - 0.2) / 1.9)); gl.uniform1f(lu.I, 1 - (1 - f) ** 4); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+    set(lu); gl.uniformMatrix3fv(lu.W, false, W3); gl.uniformMatrix3fv(lu.B, false, mul(mul(rot.z(0.3), rot.x(-0.2 + tip * 0.16)), rot.y(-view[0] * 0.22))); gl.uniform1f(lu.X, X); gl.uniform1f(lu.S, away); gl.uniform1f(lu.Q, spin % (2 * Math.PI)); const f = Math.min(1, Math.max(0, (s - 0.2) / 1.9)); gl.uniform1f(lu.I, 1 - (1 - f) ** 4); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
   };
   const loop = (now) => {
     raf = 0; if (!seen || document.hidden || !cv.offsetParent) return;
     draw(now); const dt = now - prev; prev = now;
-    if (dt > 34 && dt < 400 && now - t0 > 1500) { if (++slow > 24 && limit > 9e5 && (X === 0 || X === 1)) { limit = Math.min(limit, cv.width * cv.height) * 0.6; slow = 0; size(); } } else slow = Math.max(0, slow - 1);
+    if (dt > 3) tick = Math.max(6, Math.min(tick, dt) * 0.98 + Math.min(dt, 17) * 0.02);
+    if (scrollY > hero.parentElement.offsetHeight - H) slow = 0; // there the rest of the page is at work too
+    else if (dt > tick * 1.6 && dt < 400 && now - t0 > 1500) slow = Math.min(40, slow + 3); else slow = Math.max(0, slow - 1);
+    if (slow > 32 && limit > 1.3e6 && (X === 0 || X === 1)) { limit = Math.min(limit, cv.width * cv.height) * 0.7; slow = 0; size(); }
     raf = requestAnimationFrame(loop);
   };
   const wake = () => { if (!raf && !calm) raf = requestAnimationFrame(loop); else if (calm) draw(0); };
@@ -243,24 +251,14 @@ for (const [label, caught] of [['Rules', 1], ['Rules + AI', 12]]) {
   dd.append(pile, num); row.append(dt, dd); $('tally').append(row);
 }
 
-// ---------- Below the hero: text flies in and settles as it scrolls into view ----------
+// ---------- Below the hero: each piece comes in once, the first time it is scrolled to ----------
 if (!calm) {
-  const start = $('start'), fly = new Map(), rnd = (n) => (Math.random() - 0.5) * n;
-  /** Splits a line into letters; screen readers and searches keep the whole text. */
-  const split = (el) => {
-    const text = el.textContent, whole = document.createElement('span'), show = document.createElement('span'), out = []; whole.className = 'sr'; whole.textContent = text; show.setAttribute('aria-hidden', 'true');
-    text.split(' ').forEach((w, i) => { if (i) show.append(' '); const word = document.createElement('span'); word.className = 'word'; for (const ch of w) { const c = document.createElement('span'); c.textContent = ch; word.append(c); out.push(c); } show.append(word); });
-    el.replaceChildren(whole, show); return out;
-  };
-  const letters = (parts) => parts.forEach((c, i) => c.animate([{ opacity: 0, transform: `translate(${rnd(190)}px,${70 + Math.random() * 130}px) rotate(${rnd(150)}deg) scale(1.5)` }, { opacity: 1, offset: 0.45 }, { opacity: 1, transform: 'none' }], { duration: 1050, delay: (i / parts.length) * Math.min(650, parts.length * 22), easing: 'cubic-bezier(.16,.8,.25,1)', fill: 'backwards' }));
-  const rise = (parts, gap, y) => parts.forEach((c, i) => c.animate([{ opacity: 0, transform: `translateY(${y}px) rotate(${rnd(y / 6)}deg)` }, { opacity: 1, transform: 'none' }], { duration: 850, delay: i * gap, easing: 'cubic-bezier(.16,.8,.25,1)', fill: 'backwards' }));
-  for (const el of start.querySelectorAll('.proof h2, .proof .lead, .measured h2, .measured>.fine, .scan h2, .scan h3')) { const parts = split(el); fly.set(el, () => letters(parts)); }
-  for (const el of start.querySelectorAll('.proof>.sheet, .switch, .score, #p-note, .drop, .url')) fly.set(el, () => rise([el], 0, 70));
-  for (const el of start.querySelectorAll('#tally>div')) fly.set(el, () => { rise([el.firstChild, el.lastChild.lastChild], 500, 30); rise([...el.querySelectorAll('i')], 45, 90); });
-  [...start.querySelectorAll('.samples li')].forEach((el, i) => fly.set(el, () => rise([el], 0, 90 + (i % 5) * 45)));
-  // Played each time something comes up from below; scrolling back up leaves everything in place.
-  const io = new IntersectionObserver((list) => { for (const { target: el, isIntersecting: on, boundingClientRect: b, rootBounds: v } of list) {
-    if (on && el.classList.contains('await')) { el.classList.remove('await'); fly.get(el)(); } else if (!on && b.height && v && b.top > v.bottom) el.classList.add('await');
+  // Whole blocks only: moving the letters one by one cost a layer each and made scrolling stutter.
+  const pieces = [...$('start').querySelectorAll('.proof h2, .proof .lead, .proof>.sheet, .switch, .score, #p-note, .measured h2, .measured>.fine, #tally>div, .scan h2, .scan h3, .drop, .url, .samples li')];
+  const io = new IntersectionObserver((list) => { let n = 0; for (const { target: el, isIntersecting: on, boundingClientRect: b } of list) {
+    if (!on && (!b.height || b.top > 0)) continue; // still below, or not laid out yet
+    io.unobserve(el); el.classList.remove('await'); // what was jumped over is simply there
+    if (on) el.animate([{ opacity: 0, transform: 'translateY(44px)' }, { opacity: 1, transform: 'none' }], { duration: 900, delay: n++ * 80, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
   } }, { rootMargin: '0px 0px -9% 0px' });
-  for (const el of fly.keys()) { el.classList.add('await'); io.observe(el); }
+  for (const el of pieces) { el.classList.add('await'); io.observe(el); }
 }
