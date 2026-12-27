@@ -1,4 +1,4 @@
-// Local server: static files, URL fetching and the screening bot (Ollama). No dependencies.
+// Local server: static files, URL fetching, the analyst and the screening bot (Ollama; OpenAI on the hosted site). No dependencies.
 import http from 'node:http';
 import https from 'node:https';
 import dns from 'node:dns';
@@ -12,6 +12,8 @@ const ROOT = fileURLToPath(new URL('./public/', import.meta.url));
 const HOSTED = !!process.env.VERCEL, MAX_REPLY = HOSTED ? 4.3e6 : Infinity; // Vercel refuses larger replies.
 const PORT = +process.env.PORT || 4400;
 const OLLAMA = (process.env.OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/$/, '');
+// Only the hosted site may use a cloud model, and only with a key: on your own computer nothing leaves the machine.
+const CLOUD = HOSTED && process.env.OPENAI_API_KEY ? { key: process.env.OPENAI_API_KEY.trim(), model: process.env.OPENAI_MODEL || 'gpt-6-luna', url: (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '') } : null;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.pdf': 'application/pdf', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.ttf': 'font/ttf' };
 
 class UserError extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
@@ -90,7 +92,29 @@ async function pickModel() {
 }
 const FORMAT = { type: 'object', properties: { reason: { type: 'string' }, score: { type: 'integer' }, decision: { type: 'string', enum: ['HIRE', 'REJECT'] } }, required: ['reason', 'score', 'decision'] };
 
+/** One request per call and no retries: a request is made only because a visitor pressed a button. */
+async function cloudChat({ system, user, format, check, tokens }) {
+  const busy = new UserError('The AI isn’t available right now. Try again later.', 503);
+  let r;
+  try {
+    r = await fetch(CLOUD.url + '/responses', { method: 'POST', signal: AbortSignal.timeout(25000), headers: { 'content-type': 'application/json', authorization: `Bearer ${CLOUD.key}` }, body: JSON.stringify({ model: CLOUD.model, store: false, reasoning: { effort: 'none' }, max_output_tokens: tokens, input: [{ role: 'system', content: system }, { role: 'user', content: user }], text: { format: { type: 'json_schema', name: 'answer', strict: true, schema: { ...format, additionalProperties: false } } } }) });
+  } catch { throw busy; }
+  if (!r.ok) { console.error('OpenAI replied', r.status); throw busy; } // no key, text or reply in the log
+  const data = await r.json().catch(() => ({}));
+  try { const o = JSON.parse(data.output.flatMap((x) => x.content || []).find((c) => c.type === 'output_text').text); if (!check(o)) throw 0; return { ...o, model: CLOUD.model }; } catch { throw new UserError('The model didn’t return a valid answer. Try again.', 502); }
+}
+// A brake on heavy use, per visitor and in total. Each server instance counts for itself, so the spending limit set at OpenAI is the real ceiling.
+const HOUR = 36e5, uses = new Map(); let total = [];
+function brake(req) {
+  const now = Date.now(), ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim(), mine = (uses.get(ip) || []).filter((t) => now - t < HOUR); total = total.filter((t) => now - t < HOUR);
+  if (mine.length >= 40 || total.length >= 400) throw new UserError('The AI has had a lot of requests. Try again in an hour.', 429);
+  mine.push(now); total.push(now); uses.set(ip, mine); if (uses.size > 5000) uses.delete(uses.keys().next().value);
+}
+/** The cloud model answers this site's own pages only. */
+const sameSite = (req) => { if (req.headers['sec-fetch-site']) return req.headers['sec-fetch-site'] === 'same-origin'; try { return new URL(req.headers.origin).host === req.headers.host; } catch { return false; } };
+
 async function chat({ system, user, format, check, tokens = 400 }) {
+  if (CLOUD) return cloudChat({ system, user, format, check, tokens });
   const model = await pickModel();
   if (!model) throw new UserError(HOSTED ? 'The bot uses a private local model, so it only runs live on your own computer. The sample résumés show a recording.' : 'The local model isn’t running. Start Ollama and run `ollama pull qwen3:4b`.', 503);
   let r;
@@ -137,7 +161,8 @@ export async function handler(req, res) {
     if (url.pathname.startsWith('/api/')) {
       // Stop other websites from using this local server through the browser.
       if (req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) throw new UserError('Request refused.', 403);
-      if (url.pathname === '/api/status') return json(res, 200, { model: await pickModel() });
+      if (url.pathname === '/api/status') return json(res, 200, CLOUD ? { model: CLOUD.model, cloud: true } : { model: await pickModel() }); // never contacts OpenAI
+      if (CLOUD && req.method === 'POST') { if (!sameSite(req)) throw new UserError('Request refused.', 403); brake(req); }
       if (url.pathname === '/api/bot' && req.method === 'POST') {
         if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new UserError('The request couldn’t be read.', 415);
         return json(res, 200, await screen(await readBody(req)));

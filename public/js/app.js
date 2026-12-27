@@ -8,11 +8,11 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const count = (n) => NUM[n] || n;
 let state = null, job = 0;
-// The published site has no local model; everything else works the same.
+// The published site has no local model. If it has a cloud model, that is asked only when someone presses a button.
 const hosted = !/^(localhost|127\.|\[::1\])/.test(location.hostname), REPO = 'https://github.com/asilgumus/blacklight';
 let model = null;
-/** Away from localhost, asks once whether a model is there at all, so that none of its endpoints are called in vain. */
-const hasModel = () => (model ||= hosted ? fetch('api/status').then((r) => r.json()).then((j) => !!j.model).catch(() => false) : Promise.resolve(true));
+/** Away from localhost, asks our server once which model it has, if any. This doesn't run or contact the model. */
+const models = () => (model ||= hosted ? fetch('api/status').then((r) => r.json()).then((j) => ({ on: !!j.model, cloud: !!j.cloud })).catch(() => ({})) : Promise.resolve({ on: true }));
 
 // ---------- Opening a document ----------
 const readable = (e) => (e?.name === 'PasswordException' ? 'This PDF is password-protected. Remove the password and try again.' : /PDF/.test(e?.name || '') ? 'This PDF looks damaged and couldn’t be opened.' : e?.userMessage || 'The document couldn’t be read. Check that the file isn’t damaged.');
@@ -118,36 +118,44 @@ function renderFindings() {
 const byId = (id) => state.report.findings.find((f) => f.id === +id);
 
 // ---------- AI analyst ----------
-/** Has the local model explain each hidden passage. Passages go one at a time so they can't influence each other. */
-async function analyse(doc) {
+/** Has the model explain each hidden passage. Passages go one at a time so they can't influence each other.
+    A cloud model waits for a click (`asked`); the samples show recordings instead. */
+async function analyse(doc, asked) {
   const { report } = doc, list = forAnalyst(report), line = $('analyst');
   line.hidden = !list.length; if (!list.length) return;
-  let raised = 0, done = 0, model = '', recorded = null;
-  for (const f of list) {
-    line.textContent = `The AI analyst is reading ${list.length > 1 ? `hidden passage ${done + 1} of ${list.length}` : 'the hidden passage'}…`;
+  const { on, cloud } = await models(); if (state !== doc) return;
+  if (cloud && !doc.sample && !asked) {
+    const b = el('button', 'btn small', 'Explain with AI'); b.type = 'button'; b.onclick = () => { if (state === doc) analyse(doc, true); };
+    return line.replaceChildren(b, ' Sends only the hidden text to OpenAI.');
+  }
+  const todo = cloud ? list.slice(0, 8) : list, live = on && !(cloud && doc.sample);
+  let raised = 0, done = 0, model = '', recorded = null, failed = '';
+  for (const f of todo) {
+    line.textContent = `The AI analyst is reading ${todo.length > 1 ? `hidden passage ${done + 1} of ${todo.length}` : 'the hidden passage'}…`;
     let a;
     try {
-      if (!(await hasModel())) throw 0;
+      if (!live) throw 0;
       const r = await fetch('api/analyse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: f.text }) });
-      if (!r.ok) throw 0;
+      if (!r.ok) { failed = (await r.json().catch(() => ({}))).error || 'The AI isn’t available right now.'; throw 0; }
       a = await r.json();
     } catch {
       recorded ||= await fetch('samples/analyst-recording.json').then((r) => r.json()).catch(() => ({}));
       a = doc.sample && recorded[f.text];
     }
     if (state !== doc) return;
-    if (!a) continue;
+    if (!a) { if (cloud) break; continue; } // a cloud request that failed isn't followed by more
     done++; model = a.model;
     if (applyAnalysis(report, f, a)) raised++;
     renderFindings();
     if (f.raised && f.spot && raised === 1 && lampY < 0) reveal(f, true);
   }
+  if (!done && cloud) return void (line.textContent = failed || 'The AI isn’t available right now.');
   if (!done && hosted) {
     const a = el('a', '', 'Run Blacklight on your computer'); a.href = REPO;
     return line.replaceChildren('The AI analyst uses a private local model, so it’s off on this site. ', a, ' to turn it on.');
   }
   line.textContent = !done ? 'The AI analyst is off. Start Ollama to get explanations.'
-    : `${recorded ? 'Recorded explanations' : 'Explained'} by ${model}${recorded ? '' : ', running on this computer'}.`;
+    : `${recorded ? 'Recorded explanations' : 'Explained'} by ${model}${recorded ? '' : ', running on this computer'}.${cloud && !recorded && done < list.length ? ` ${done} of ${list.length} passages were read.` : ''}`.replace(', running on this computer', cloud ? ' at OpenAI' : ', running on this computer');
 }
 
 function findingRow(f) {
@@ -222,13 +230,15 @@ new ResizeObserver(fit).observe($('human'));
 
 // ---------- Screening bot ----------
 let botRun = 0;
-function resetBot() { botRun++; $('run-bot').disabled = false; $('run-bot').textContent = 'Run the bot'; $('bot-note').replaceChildren(); for (const id of ['safe', 'raw']) { $(id).classList.remove('fooled'); $(id).lastElementChild.replaceChildren(el('p', 'wait', 'The bot hasn’t run yet.')); } }
+function resetBot() { botRun++; $('run-bot').disabled = false; $('run-bot').textContent = 'Run the bot'; $('bot-note').replaceChildren(); for (const id of ['safe', 'raw']) { $(id).classList.remove('fooled'); $(id).lastElementChild.replaceChildren(el('p', 'wait', 'The bot hasn’t run yet.')); }
+  const doc = state, me = botRun; models().then(({ cloud }) => { if (cloud && state === doc && me === botRun && !doc.sample) $('bot-note').textContent = 'Running the bot sends the text of this file to OpenAI.'; }); }
 async function ask(text) {
-  if (!(await hasModel())) throw { userMessage: 'The bot uses a private local model, so it only runs live on your own computer. The sample résumés show a recording.', offline: true };
+  const { on, cloud } = await models();
+  if (!on) throw { userMessage: 'The bot uses a private local model, so it only runs live on your own computer. The sample résumés show a recording.', offline: true };
   const r = await fetch('api/bot', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ job: $('job').value, text }) }).catch(() => null);
   const j = await r?.json().catch(() => null);
   if (!r?.ok || !j) throw { userMessage: j?.error || 'The screening bot isn’t reachable.', offline: !r || [404, 405, 503].includes(r.status) };
-  return j;
+  return { ...j, cloud };
 }
 function answer(id, a) {
   const k = el('p', 'decision', a.decision === 'HIRE' ? 'Hire' : 'Reject'); k.append(el('small', '', `${a.score} out of 100`));
@@ -242,8 +252,11 @@ $('run-bot').onclick = async () => {
   let raw, safe, recorded = null;
   try {
     // The unprotected bot goes first: show the attack working, then show it stopped.
-    wait('raw');
-    try { raw = await ask(report.aiText); if (me !== botRun) return; answer('raw', raw); wait('safe'); safe = report.aiText === report.humanText ? raw : await ask(report.humanText); }
+    wait('raw'); $('bot-note').replaceChildren();
+    // On the published site an untouched sample plays its recording, so trying one costs nothing.
+    if (sample && (await models()).cloud) { const r = (await (await fetch('samples/bot-recording.json')).json())[sample]; if (r?.job === posting) recorded = r; if (me !== botRun) return; }
+    if (recorded) { ({ raw, safe } = recorded); answer('raw', raw); }
+    else try { raw = await ask(report.aiText); if (me !== botRun) return; answer('raw', raw); wait('safe'); safe = report.aiText === report.humanText ? raw : await ask(report.humanText); }
     catch (e) {
       recorded = e.offline && sample ? (await (await fetch('samples/bot-recording.json')).json())[sample] : null;
       if (!recorded || recorded.job !== posting) throw e;
@@ -257,7 +270,7 @@ $('run-bot').onclick = async () => {
     if (fooled) n.append(el('b', '', 'Only the hidden text changed the decision. '));
     else if (report.verdict === 'clean') n.append('The file hides nothing, so the bot reads the same text both times. ');
     else if (raw.decision === safe.decision) n.append('The hidden text didn’t change the decision this time. ');
-    n.append(recorded ? `The local model is off, so this is a recording of a real run on ${recorded.date} (${raw.model}).` : `Decided by ${raw.model} running on this machine. The text was not sent anywhere.`);
+    n.append(recorded ? `This is a recording of a real run on ${recorded.date} (${raw.model}).` : raw.cloud ? `Decided by ${raw.model} at OpenAI.` : `Decided by ${raw.model} running on this machine. The text was not sent anywhere.`);
   } catch (e) {
     if (me !== botRun) return;
     for (const id of ['raw', 'safe']) if (id === 'safe' || !raw) $(id).lastElementChild.replaceChildren(el('p', 'wait', id === 'raw' ? e.userMessage || 'The bot couldn’t run.' : 'No result.'));

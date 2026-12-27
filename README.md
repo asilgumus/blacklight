@@ -50,7 +50,9 @@ Run the bot once beforehand so the model is already loaded.
 
 ## Hosted version
 
-[blacklight-roan.vercel.app](https://blacklight-roan.vercel.app) scans files in the visitor's browser, so documents are never uploaded. It has no language model: the pattern rules run live, while the AI analyst and the screening bot show labelled recordings for the samples. Run it locally for live AI on your own files.
+[blacklight-roan.vercel.app](https://blacklight-roan.vercel.app) opens files in the visitor's browser and runs the rules there. The samples show labelled recordings of the local model.
+
+For your own files, two buttons use OpenAI's `gpt-6-luna` when the server has a key: **Explain with AI** sends only the hidden passages, **Run the bot** sends the document's text. The page says so before you press. Nothing is sent to a model until then, failed requests aren't retried, and there is an hourly limit per visitor. Without `OPENAI_API_KEY` the site works on rules and recordings alone. The key is read only on Vercel; a local copy never uses it.
 
 It runs on Vercel: `public/` is served as static files and `api/` wraps the handler in `server.js`.
 
@@ -109,6 +111,7 @@ We wrote these passages ourselves after the analyst's prompt was final. The set 
 ```sh
 npm test                   # detection core
 python3 test/browser.py    # end to end in a real browser (server running, Playwright installed)
+python3 test/cloud.py      # hosted mode against a stand-in for OpenAI: requests happen only on a click
 ```
 
 `src-samples/` builds the sample documents (`build.py`), their preview images (`thumbs.py`), the bot recording (`record.py`) and `public/vendor` (`vendor.mjs`). All people and companies in the samples are fictional.

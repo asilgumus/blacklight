@@ -12,3 +12,4 @@ jobs:
       - run: npm test
       - run: pip install playwright && playwright install --with-deps chromium
       - run: (node server.js & sleep 2; python3 test/browser.py)
+      - run: python3 test/cloud.py
