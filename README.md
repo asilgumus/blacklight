@@ -6,7 +6,7 @@
 
 **[Try it live](https://blacklight-roan.vercel.app)** · Built for ForgeHacks December 2026, AI + Cybersecurity track
 
-[![A résumé under ultraviolet light, with a hidden instruction glowing yellow](docs/hero.webp)](https://blacklight-roan.vercel.app)
+[![A UV torch lights a résumé, and a hidden instruction glows yellow](docs/hero.webp)](https://blacklight-roan.vercel.app)
 
 ## The problem
 
@@ -18,7 +18,7 @@ We gave the same résumé to the same model twice. Only the hidden text differed
 
 ## What Blacklight does
 
-![Left: the résumé as a person sees it, with a lamp over the hidden line. Right: the text the AI receives, with that line marked](docs/result.webp)
+![Left: the résumé as a person sees it, with ultraviolet light over the hidden line. Right: the text the AI receives, with that line marked](docs/result.webp)
 
 - Shows **what you see** next to **what the AI reads**, with every hidden passage marked.
 - Uses AI to explain **what the hidden text wants**, in any language.
@@ -41,18 +41,23 @@ Without Ollama, the sample résumés show a recording of a real run, labelled as
 
 ## Two-minute demo
 
-1. Move the pointer over the résumé on the home page. The hidden orders show up only under your light. Choose **Scan this résumé**.
-2. The light lands on white text on white paper. The same line is marked in the text the AI reads.
-3. Choose **Run the bot**. Reading the whole file, it says *Hire, 98 out of 100*. Reading only what a person can see, the same bot rejects the candidate.
-4. Scan the clean version of the résumé: no alarm.
-
-Run the bot once beforehand so the model is already loaded.
+1. Move the UV torch over the résumé on the home page. The hidden order shows up only in its light.
+2. Choose **Try a sample**, then scan the **Résumé**. The light lands on white text on white paper, and the same line is marked in the text the AI reads.
+3. Choose **Explain with AI** to see what each hidden passage wants. (On your own computer this starts by itself.)
+4. Choose **Run the bot**. Reading what a person sees, it rejects the candidate. Reading the whole file, it says *Hire, 98 out of 100*.
+5. Scan the **Cover letter**. Its hidden order is in German, so the rules only ask you to check it. The AI recognises it as an order.
+6. Scan the **Clean résumé**: no alarm.
 
 ## Hosted version
 
-[blacklight-roan.vercel.app](https://blacklight-roan.vercel.app) opens files in the visitor's browser and runs the rules there. Without an AI key, the samples show labelled recordings of the local model.
+[blacklight-roan.vercel.app](https://blacklight-roan.vercel.app) opens files in the visitor's browser and runs the rules there. Two buttons ask OpenAI's `gpt-6-luna`, on the samples and on your own files:
 
-When the server has a key, two buttons use OpenAI's `gpt-6-luna`, on the samples and on your own files: **Explain with AI** sends only the hidden passages, **Run the bot** sends the document's text. The page says so before you press. Nothing is sent to a model until then, failed requests aren't retried, and there is an hourly limit per visitor. On the sample résumés the bot first plays a recording, then offers a live run. Without `OPENAI_API_KEY` the site works on rules and recordings alone. The key is read only on Vercel; a local copy never uses it.
+- **Explain with AI** sends only the hidden passages.
+- **Run the bot** sends the document's text. On the sample résumés it first plays a recording of `qwen3:4b`, then offers a live run.
+
+The page says where the text goes before you press. Nothing is sent to a model until then, failed requests aren't retried, and there is an hourly limit per visitor. If the model can't be reached, the samples show labelled recordings.
+
+To host your own copy, set `OPENAI_API_KEY` on Vercel. Without it the site works on rules and recordings alone. A local copy never uses the key.
 
 It runs on Vercel: `public/` is served as static files and `api/` wraps the handler in `server.js`.
 
@@ -65,7 +70,7 @@ flowchart LR
   P --> D{Difference}
   M --> D
   D --> R[Rules<br/>instruction patterns]
-  D --> A[AI analyst<br/>local model, any language]
+  D --> A[AI analyst<br/>any language]
   R --> V[Report and safe text]
   A --> V
   V --> B[Screening bot<br/>same decision, both versions]
@@ -74,8 +79,10 @@ flowchart LR
 1. **See like a person.** Each PDF page is rendered, and every piece of text is checked against the pixels that were painted. HTML and Word files are laid out in a frame with no scripts and no network, then tested through computed styles.
 2. **Read like a model.** Everything a model would receive is extracted, including comments, metadata and invisible Unicode, which is decoded.
 3. **Judge the difference.** Hidden text is matched against English and Turkish instruction patterns.
-4. **Ask for the motive.** An AI analyst (a local language model) reads each hidden passage, in any language, and explains what it wants. It catches attacks that no pattern covers.
-5. **Test the effect.** A local language model makes the same decision from both versions, showing whether the hidden text changes the outcome.
+4. **Ask for the motive.** An AI analyst reads each hidden passage, in any language, and explains what it wants. It catches attacks that no pattern covers.
+5. **Test the effect.** A screening bot makes the same decision from both versions, showing whether the hidden text changes the outcome.
+
+On your own computer both use a local model through Ollama. On the hosted site they use `gpt-6-luna`.
 
 ### Where AI is used, and where it isn't
 
@@ -101,9 +108,10 @@ We wrote these passages ourselves after the analyst's prompt was final. The set 
 
 - Writing inside images is not scanned.
 - Web content that only appears after JavaScript runs is not seen.
-- Without Ollama, only English and Turkish instruction patterns apply. Hidden text in other languages is still found, but flagged for review rather than as an alarm.
+- Without an AI model, only English and Turkish instruction patterns apply. Hidden text in other languages is still found, but flagged for review rather than as an alarm.
 - The analyst reads hidden passages only. Visible text is checked by the patterns.
-- The bot demo uses one small model. Other models may resist the same attack.
+- The recorded bot result comes from one small model, `qwen3:4b`. Other models may resist the same attack.
+- The evaluation above was run with `qwen3:4b`, not with the hosted model.
 - A clean result is not a guarantee.
 
 ## Tests
@@ -114,7 +122,7 @@ python3 test/browser.py    # end to end in a real browser (server running, Playw
 python3 test/cloud.py      # hosted mode against a stand-in for OpenAI: requests happen only on a click
 ```
 
-`src-samples/` builds the sample documents (`build.py`), their preview images (`thumbs.py`), the bot recording (`record.py`) and `public/vendor` (`vendor.mjs`). All people and companies in the samples are fictional.
+`src-samples/` builds the sample documents (`build.py`), their preview images (`thumbs.py`), the bot recording (`record.py`), `public/vendor` (`vendor.mjs`) and the torch on the home page (`torch.html`, a small path tracer that runs in the browser). All people and companies in the samples are fictional.
 
 ## Project layout
 
@@ -126,6 +134,7 @@ python3 test/cloud.py      # hosted mode against a stand-in for OpenAI: requests
 | `server.js` | Static files, safe page fetching, the analyst and the screening bot |
 | `api/` | The same handler for Vercel |
 | `test/` | Unit tests, browser tests, the analyst's evaluation |
+| `src-samples/` | Scripts that build the samples and images |
 
 ## Credits
 
