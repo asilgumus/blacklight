@@ -90,7 +90,7 @@ We wrote these passages ourselves after the analyst's prompt was final. The set 
 
 ### Privacy and abuse
 
-- Files are opened in your browser. Nothing goes to an AI model until you press a button, and the page says what will be sent: **Explain with AI** sends only the hidden passages, **Run the bot** sends the document's text.
+- Files are opened in your browser. On the live site nothing goes to an AI model until you press a button, and the page says what will be sent: **Explain with AI** sends only the hidden passages, **Run the bot** sends the document's text.
 - The API key stays on the server. Requests from other sites are refused, there is an hourly limit per visitor, and failed requests aren't retried.
 - Web addresses are fetched by a server that refuses private and internal addresses.
 
