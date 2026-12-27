@@ -42,9 +42,9 @@ float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract
 float ripple(vec2 q,float t){return .030*sin(q.x*2.3+q.y*1.1+t*.5)+.014*sin(q.y*3.1-t*.4);}
 vec3 sheet(vec2 uv,vec2 q,float z,float d){
   vec2 c=clamp(uv,0.,1.); vec3 ink=texture2D(A,c,-.7).rgb; vec2 uvk=texture2D(B,c,-.7).rg; ink*=ink; uvk*=smoothstep(.27,.50,exp(-d*d*20.)); // UV ink: only where the light is
-  // UV light: even over the whole page, a brighter pool where the lamp is, and a scan line that keeps passing
+  // UV light: faint over the whole page, a bright pool where the torch points, and a scan line that keeps passing
   float shade=1.+.9*(ripple(q+vec2(.12,.05),T)-z)*6., band=fract(T*.13)*1.5-.25, scan=exp(-pow((uv.y-band)*9.,2.));
-  vec3 light=vec3(.35,.27,.90)*shade*(.90+.10*uv.x)+vec3(.17,.14,.16)*exp(-d*d*16.)+vec3(.12,.10,.10)*scan;
+  vec3 light=vec3(.24,.18,.66)*shade*(.90+.10*uv.x)+vec3(.34,.29,.48)*exp(-d*d*17.)+vec3(.12,.10,.10)*scan;
   vec3 paper=light*mix(vec3(.05,.02,.17),vec3(1.),ink);
   vec3 glow=vec3(.90,1.,.33); paper=mix(paper,paper*.45,clamp(uvk.g*.9,0.,1.)*.55); paper+=glow*uvk.g*(.16+.14*scan); return mix(paper,glow*(1.02+.12*scan),uvk.r);
 }
@@ -89,6 +89,7 @@ function room() {
   });
   const u = Object.fromEntries(['R', 'M', 'W', 'T', 'L', 'A', 'B'].map((n) => [n, gl.getUniformLocation(pr, n)])); gl.uniform1i(u.A, 0); gl.uniform1i(u.B, 1);
 
+  const torch = $('torch'); let swing = 0;
   let L, W, H, t0 = 0, lastS = 0, touch = 0, pos = null, view = [0, 0], point = null, seen = true, raf = 0;
   // Slow, large screens drop resolution instead of dropping frames. tick: the screen's own frame time, the shortest seen lately.
   let limit = 1.9e6, slow = 0, prev = 0, tick = 17;
@@ -98,11 +99,15 @@ function room() {
   };
   const draw = (now) => {
     if (!t0) t0 = now; const s = calm ? 0 : (now - t0) / 1000, step = Math.min(0.1, Math.max(0, s - lastS)), ease = (v, w, k) => v.map((x, i) => x + (w[i] - x) * (1 - Math.exp(-step * k))); lastS = s;
-    // The light follows the pointer while that is on the sheet, and is what brings out the hidden lines.
+    // On the sheet the pointer is a UV torch, and its light is what brings out the hidden lines.
     // Otherwise it wanders around the first of them; the pointer then just tilts the sheet.
-    const z = L[2] / 0.6, near = point && Math.hypot(point[0] - L[0], point[1] - L[1]) < 0.5 * z;
-    const to = near ? point : [L[0] + Math.sin(s * 0.5) * 0.16 * z, L[1] + (0.1 + Math.cos(s * 0.37) * 0.06) * z], tilt = point && !calm ? [Math.max(-1, Math.min(1, point[0] * 2 * H / W)), Math.max(-1, Math.min(1, point[1] * 2))] : [0, 0];
-    pos = pos && !calm ? ease(pos, to, near ? 16 : 3) : to; view = ease(view, tilt, 4);
+    const z = L[2] / 0.6, near = point && Math.abs(point[0] - L[0]) < 0.34 * z && Math.abs(point[1] - L[1]) < 0.44 * z;
+    const to = near ? point : [L[0] + (Math.sin(s * 0.5) * 0.13 - 0.05) * z, L[1] + (0.1 + Math.cos(s * 0.37) * 0.06) * z], tilt = point && !calm ? [Math.max(-1, Math.min(1, point[0] * 2 * H / W)), Math.max(-1, Math.min(1, point[1] * 2))] : [0, 0];
+    const was = pos; pos = pos && !calm ? ease(pos, to, near ? 26 : 3) : to; view = ease(view, tilt, 4);
+    // The hand holding it is at the lower right, and trails a little behind quick moves.
+    if (was && step) [swing] = ease([swing], [Math.max(-14, Math.min(14, (pos[0] - was[0]) / step * 9))], 7);
+    torch.style.transform = `translate(${pos[0] * H + W / 2}px,${H / 2 - pos[1] * H}px) rotate(${-34 - (pos[0] - L[0]) / z * 22 + swing}deg) scale(${z * H / 1120})`;
+    hero.classList.toggle('held', !!near);
     gl.uniform2f(u.R, cv.width, cv.height); gl.uniform3f(u.L, ...L); gl.uniform2f(u.M, ...pos); gl.uniform1f(u.T, s); gl.uniformMatrix3fv(u.W, false, pose(...view)); gl.drawArrays(gl.TRIANGLES, 0, 3);
     cv.classList.add('on'); // hidden until there is a picture, so that an empty black canvas never shows
   };

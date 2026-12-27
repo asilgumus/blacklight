@@ -22,6 +22,22 @@
 <div id="start">
   <section class="hero"><div class="stick" id="hero">
     <canvas id="room" aria-hidden="true"></canvas>
+    <!-- The UV torch. 0,0 is where its light lands; the lamp sits below that point and is turned into the hand by landing.js. -->
+    <svg id="torch" viewBox="-130 -130 260 640" aria-hidden="true">
+      <defs>
+        <linearGradient id="t-body"><stop offset="0" stop-color="#07060d"/><stop offset=".2" stop-color="#4a4660"/><stop offset=".34" stop-color="#8f8aa8"/><stop offset=".48" stop-color="#2b2838"/><stop offset=".8" stop-color="#0d0b15"/><stop offset="1" stop-color="#3b2a86"/></linearGradient>
+        <linearGradient id="t-beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#cbbcff" stop-opacity=".7"/><stop offset=".26" stop-color="#9a80ff" stop-opacity=".2"/><stop offset=".5" stop-color="#8a6cff" stop-opacity="0"/></linearGradient>
+        <radialGradient id="t-lens"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#d9ccff"/><stop offset="1" stop-color="#6a45ff"/></radialGradient>
+        <filter id="t-soft" x="-60%" y="-20%" width="220%" height="140%"><feGaussianBlur stdDeviation="13"/></filter>
+      </defs>
+      <path d="M-26 118 20 118 34 214 30 470-22 470-30 214Z" fill="#04010f" opacity=".6" filter="url(#t-soft)" transform="translate(-34 26)"/>
+      <path d="M-34 122-98-70Q0-126 98-70L34 122Z" fill="url(#t-beam)"/>
+      <path d="M-37 122Q0 108 37 122L36 172Q34 190 25 206L27 474Q0 488-27 474L-25 206Q-34 190-36 172Z" fill="url(#t-body)"/>
+      <path d="M-36 140Q0 152 36 140M-36 150Q0 162 36 150M-36 160Q0 172 36 160M-26 262Q0 271 26 262M-27 452Q0 461 27 452" fill="none" stroke="#05040a" stroke-width="3"/>
+      <path d="M-26 284Q0 293 26 284M-26 297Q0 306 26 297M-26 310Q0 319 26 310M-26 323Q0 332 26 323M-26 336Q0 345 26 336M-26 349Q0 358 26 349M-26 362Q0 371 26 362M-26 375Q0 384 26 375M-26 388Q0 397 26 388M-26 401Q0 410 26 401M-26 414Q0 423 26 414M-26 427Q0 436 26 427" fill="none" stroke="#05040a" stroke-width="4.5" opacity=".75"/>
+      <rect x="-9" y="222" width="18" height="28" rx="9" fill="#0b0912" stroke="#6d6788" stroke-width="1.5"/><circle cx="0" cy="231" r="2.6" fill="#e2ff4d"/>
+      <ellipse cx="0" cy="121" rx="37" ry="11" fill="#1a1726" stroke="#77718f" stroke-width="2"/><ellipse cx="0" cy="120" rx="30" ry="7.5" fill="url(#t-lens)"/>
+    </svg>
     <div class="hero-text">
       <h1>Your AI reads what you can’t see.</h1>
       <p>Blacklight finds instructions hidden in documents to trick AI.</p>
