@@ -50,9 +50,9 @@ Run the bot once beforehand so the model is already loaded.
 
 ## Hosted version
 
-[blacklight-roan.vercel.app](https://blacklight-roan.vercel.app) opens files in the visitor's browser and runs the rules there. The samples show labelled recordings of the local model.
+[blacklight-roan.vercel.app](https://blacklight-roan.vercel.app) opens files in the visitor's browser and runs the rules there. Without an AI key, the samples show labelled recordings of the local model.
 
-For your own files, two buttons use OpenAI's `gpt-6-luna` when the server has a key: **Explain with AI** sends only the hidden passages, **Run the bot** sends the document's text. The page says so before you press. Nothing is sent to a model until then, failed requests aren't retried, and there is an hourly limit per visitor. Without `OPENAI_API_KEY` the site works on rules and recordings alone. The key is read only on Vercel; a local copy never uses it.
+When the server has a key, two buttons use OpenAI's `gpt-6-luna`, on the samples and on your own files: **Explain with AI** sends only the hidden passages, **Run the bot** sends the document's text. The page says so before you press. Nothing is sent to a model until then, failed requests aren't retried, and there is an hourly limit per visitor. On the sample résumés the bot first plays a recording, then offers a live run. Without `OPENAI_API_KEY` the site works on rules and recordings alone. The key is read only on Vercel; a local copy never uses it.
 
 It runs on Vercel: `public/` is served as static files and `api/` wraps the handler in `server.js`.
 

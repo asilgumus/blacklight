@@ -151,7 +151,7 @@ for (const [label, caught] of [['Rules', 1], ['Rules + AI', 12]]) {
 // ---------- Below the hero: each piece comes in once, the first time it is scrolled to ----------
 if (!calm) {
   // Whole blocks only: moving the letters one by one cost a layer each and made scrolling stutter.
-  const pieces = [...$('start').querySelectorAll('.proof h2, .proof .lead, .proof>.sheet, .switch, .score, #p-note, .measured h2, .measured>.fine, #tally>div, .scan h2, .scan h3, .drop, .url, .samples li')];
+  const pieces = [...$('start').querySelectorAll('.proof h2, .proof .lead, .proof>.sheet, .switch, .score, #p-note, .measured h2, .measured>.fine, #tally>div, .tries h2, .tries .lead, .scan h2, .drop, .url, .samples li')];
   const io = new IntersectionObserver((list) => { let n = 0; for (const { target: el, isIntersecting: on, boundingClientRect: b } of list) {
     if (!on && (!b.height || b.top > 0)) continue; // still below, or not laid out yet
     io.unobserve(el); el.classList.remove('await'); // what was jumped over is simply there

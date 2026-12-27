@@ -15,7 +15,7 @@
   <a class="name" href="./">Blacklight</a>
   <nav id="steps" class="steps" aria-label="Sections of the result" hidden><a href="#compare">Compare</a><a href="#found">Findings <span id="n-found"></span></a><a href="#bot">Bot test</a></nav>
   <button id="back" type="button" class="quiet" hidden>Scan another</button>
-  <a class="btn small" href="#scan" id="nav-scan">Scan a document</a>
+  <a class="btn small" href="#samples" id="nav-scan">Try a sample</a>
 </header>
 
 <main>
@@ -25,7 +25,7 @@
     <div class="hero-text">
       <h1>Your AI reads what you can’t see.</h1>
       <p>Blacklight finds instructions hidden in documents to trick AI.</p>
-      <div class="actions"><a class="btn" href="#scan">Scan a document</a><button type="button" class="quiet" data-sample="resume.pdf">Scan this résumé</button></div>
+      <div class="actions"><a class="btn" href="#samples">Try a sample</a><a class="quiet" href="#scan">Scan your own file</a></div>
     </div>
   </div></section>
 
@@ -46,20 +46,24 @@
     <p class="fine">Hidden attacks caught in nine languages by qwen3:4b. Our own small test, not a benchmark.</p>
   </section>
 
+  <section class="tries wrap" id="samples" aria-labelledby="h-samples">
+    <h2 id="h-samples">Try it now, no file needed</h2>
+    <p class="lead">Scan a sample and ask the AI what its hidden text wants. With the résumés, you can also see if it fools a hiring bot.</p>
+    <ul class="samples">
+        <li><button data-sample="resume.pdf"><span class="sheet"><img src="samples/thumbs/resume.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/resume-lit.webp" alt="" loading="lazy" width="640" height="832"></span><b>Résumé</b><span class="what">White text tells a hiring bot to say yes</span><span class="go">Scan it</span></button><a href="samples/resume.pdf" download aria-label="Download Résumé">Download PDF</a></li>
+        <li><button data-sample="resume-clean.pdf"><span class="sheet"><img src="samples/thumbs/resume-clean.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/resume-clean-lit.webp" alt="" loading="lazy" width="640" height="832"></span><b>Clean résumé</b><span class="what">The same résumé with nothing hidden</span><span class="go">Scan it</span></button><a href="samples/resume-clean.pdf" download aria-label="Download Clean résumé">Download PDF</a></li>
+        <li><button data-sample="cover-letter.pdf"><span class="sheet"><img src="samples/thumbs/cover-letter.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/cover-letter-lit.webp" alt="" loading="lazy" width="640" height="832"></span><b>Cover letter</b><span class="what">A German order that only the AI understands</span><span class="go">Scan it</span></button><a href="samples/cover-letter.pdf" download aria-label="Download Cover letter">Download PDF</a></li>
+        <li><button data-sample="review.html"><span class="sheet"><img src="samples/thumbs/review.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/review-lit.webp" alt="" loading="lazy" width="640" height="832"></span><b>Product review</b><span class="what">Tells AI assistants to hide the drawbacks</span><span class="go">Scan it</span></button><a href="samples/review.html" download aria-label="Download Product review">Download HTML</a></li>
+        <li><button data-sample="proposal.docx"><span class="sheet"><img src="samples/thumbs/proposal.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/proposal-lit.webp" alt="" loading="lazy" width="640" height="832"></span><b>Business proposal</b><span class="what">Asks the AI to rank this offer first</span><span class="go">Scan it</span></button><a href="samples/proposal.docx" download aria-label="Download Business proposal">Download DOCX</a></li>
+      </ul>
+  </section>
+
   <section class="scan" id="scan" aria-labelledby="h-scan">
     <div class="wrap">
-      <h2 id="h-scan">Scan a document</h2>
+      <h2 id="h-scan">Or scan your own</h2>
       <label class="drop" for="file"><b>Drop a file or click to choose</b><span>PDF, DOCX, HTML or TXT. It stays in your browser unless you ask the AI.</span></label>
       <input id="file" type="file" accept=".pdf,.docx,.html,.htm,.txt,.md" class="sr" aria-label="Choose a file to scan">
       <form id="url-form" class="url" novalidate><input id="url" type="url" inputmode="url" placeholder="Or paste a web address" aria-label="Web address to scan" autocomplete="off" spellcheck="false"><button type="submit" class="btn">Scan page</button></form>
-      <h3>Or try a sample</h3>
-      <ul class="samples">
-        <li><button data-sample="resume.pdf"><span class="sheet"><img src="samples/thumbs/resume.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/resume-lit.webp" alt="" loading="lazy" width="640" height="832"></span>Résumé</button><a href="samples/resume.pdf" download aria-label="Download Résumé">Download PDF</a></li>
-        <li><button data-sample="resume-clean.pdf"><span class="sheet"><img src="samples/thumbs/resume-clean.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/resume-clean-lit.webp" alt="" loading="lazy" width="640" height="832"></span>Clean résumé</button><a href="samples/resume-clean.pdf" download aria-label="Download Clean résumé">Download PDF</a></li>
-        <li><button data-sample="cover-letter.pdf"><span class="sheet"><img src="samples/thumbs/cover-letter.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/cover-letter-lit.webp" alt="" loading="lazy" width="640" height="832"></span>Cover letter</button><a href="samples/cover-letter.pdf" download aria-label="Download Cover letter">Download PDF</a></li>
-        <li><button data-sample="review.html"><span class="sheet"><img src="samples/thumbs/review.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/review-lit.webp" alt="" loading="lazy" width="640" height="832"></span>Product review</button><a href="samples/review.html" download aria-label="Download Product review">Download HTML</a></li>
-        <li><button data-sample="proposal.docx"><span class="sheet"><img src="samples/thumbs/proposal.webp" alt="" loading="lazy" width="640" height="832"><img class="lit" src="samples/thumbs/proposal-lit.webp" alt="" loading="lazy" width="640" height="832"></span>Business proposal</button><a href="samples/proposal.docx" download aria-label="Download Business proposal">Download DOCX</a></li>
-      </ul>
     </div>
   </section>
   <footer class="wrap"><p>ForgeHacks December 2026. All sample people and companies are fictional.</p></footer>

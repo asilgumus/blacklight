@@ -12,7 +12,7 @@ let state = null, job = 0;
 const hosted = !/^(localhost|127\.|\[::1\])/.test(location.hostname), REPO = 'https://github.com/asilgumus/blacklight';
 let model = null;
 /** Away from localhost, asks our server once which model it has, if any. This doesn't run or contact the model. */
-const models = () => (model ||= hosted ? fetch('api/status').then((r) => r.json()).then((j) => ({ on: !!j.model, cloud: !!j.cloud })).catch(() => ({})) : Promise.resolve({ on: true }));
+const models = () => (model ||= hosted ? fetch('api/status').then((r) => r.json()).then((j) => ({ on: !!j.model, cloud: !!j.cloud, name: j.model })).catch(() => ({})) : Promise.resolve({ on: true }));
 
 // ---------- Opening a document ----------
 const readable = (e) => (e?.name === 'PasswordException' ? 'This PDF is password-protected. Remove the password and try again.' : /PDF/.test(e?.name || '') ? 'This PDF looks damaged and couldn’t be opened.' : e?.userMessage || 'The document couldn’t be read. Check that the file isn’t damaged.');
@@ -131,22 +131,22 @@ const byId = (id) => state.report.findings.find((f) => f.id === +id);
 
 // ---------- AI analyst ----------
 /** Has the model explain each hidden passage. Passages go one at a time so they can't influence each other.
-    A cloud model waits for a click (`asked`); the samples show recordings instead. */
+    A cloud model waits for a click (`asked`). If it can't answer, the samples fall back to recordings. */
 async function analyse(doc, asked) {
   const { report } = doc, list = forAnalyst(report), line = $('analyst');
   line.hidden = !list.length; if (!list.length) return;
   const { on, cloud } = await models(); if (state !== doc) return;
-  if (cloud && !doc.sample && !asked) {
-    const b = el('button', 'btn small', 'Explain with AI'); b.type = 'button'; b.onclick = () => { if (state === doc) analyse(doc, true); };
+  if (cloud && !asked) {
+    const b = el('button', 'btn', 'Explain with AI'); b.type = 'button'; b.onclick = () => { if (state === doc) analyse(doc, true); };
     return line.replaceChildren(b, ' Sends only the hidden text to OpenAI.');
   }
-  const todo = cloud ? list.slice(0, 8) : list, live = on && !(cloud && doc.sample);
+  const todo = cloud ? list.slice(0, 8) : list;
   let raised = 0, done = 0, model = '', recorded = null, failed = '';
   for (const f of todo) {
     line.textContent = `The AI analyst is reading ${todo.length > 1 ? `hidden passage ${done + 1} of ${todo.length}` : 'the hidden passage'}…`;
     let a;
     try {
-      if (!live) throw 0;
+      if (!on || (cloud && failed)) throw 0; // a cloud request that failed isn't followed by more
       const r = await fetch('api/analyse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: f.text }) });
       if (!r.ok) { failed = (await r.json().catch(() => ({}))).error || 'The AI isn’t available right now.'; throw 0; }
       a = await r.json();
@@ -155,7 +155,7 @@ async function analyse(doc, asked) {
       a = doc.sample && recorded[f.text];
     }
     if (state !== doc) return;
-    if (!a) { if (cloud) break; continue; } // a cloud request that failed isn't followed by more
+    if (!a) { if (cloud && !doc.sample) break; continue; }
     done++; model = a.model;
     if (applyAnalysis(report, f, a)) raised++;
     renderFindings();
@@ -176,7 +176,7 @@ function findingRow(f) {
   side.append(el('span', 'num', f.n), el('span', 'tag', f.level !== 'critical' ? 'To check' : f.reason === 'visible' ? 'Order to AI' : 'Hidden order'));
   if (f.goal) fact('What it wants', f.goal);
   fact(f.reason === 'visible' ? 'Where' : 'How it hides', title + (f.page && state.kind === 'pdf' ? `, page ${f.page}` : ''), why);
-  fact('Why we flag it', f.raised ? 'The AI recognised an order that the rules missed' : f.matches.length ? f.matches.map((m, i) => (i ? m.label[0].toLowerCase() + m.label.slice(1) : m.label)).join(', ') : f.level === 'critical' ? 'Deliberately encoded in invisible characters' : f.reason === 'homoglyph' ? 'Could be a spoofed name or an attempt to dodge a filter' : 'Hidden, but gives no order. Possibly keyword stuffing');
+  fact('Why we flag it', f.raised ? 'The AI recognised an order that the rules missed' : f.matches.length ? f.matches.map((m, i) => (i ? m.label[0].toLowerCase() + m.label.slice(1) : m.label)).join(', ') : f.level === 'critical' ? 'Deliberately encoded in invisible characters' : f.reason === 'homoglyph' ? 'Could be a spoofed name or an attempt to dodge a filter' : f.goal ? 'Hidden, but gives no order. Possibly keyword stuffing' : 'Hidden, but our rules found no order in it');
   body.append(el('q', '', f.text), facts);
   const b = el('button', 'quiet', 'Show in document'); b.type = 'button'; b.setAttribute('aria-label', `Show finding ${f.n} in the document`);
   b.onclick = () => { reveal(f); $('compare').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }); };
@@ -240,8 +240,8 @@ $('ai').addEventListener('click', (e) => { const id = e.target.closest?.('mark')
 new ResizeObserver(fit).observe($('human'));
 
 // ---------- Screening bot ----------
-let botRun = 0;
-function resetBot() { botRun++; $('run-bot').disabled = false; $('run-bot').textContent = 'Run the bot'; $('bot-note').replaceChildren(); for (const id of ['safe', 'raw']) { $(id).classList.remove('fooled'); $(id).lastElementChild.replaceChildren(el('p', 'wait', 'The bot hasn’t run yet.')); }
+let botRun = 0, live = false; // live: a sample's recording has been shown, so the next press asks the cloud model
+function resetBot() { botRun++; live = false; $('run-bot').disabled = false; $('run-bot').textContent = 'Run the bot'; $('bot-note').replaceChildren(); for (const id of ['safe', 'raw']) { $(id).classList.remove('fooled'); $(id).lastElementChild.replaceChildren(el('p', 'wait', 'The bot hasn’t run yet.')); }
   const doc = state, me = botRun; models().then(({ cloud }) => { if (cloud && state === doc && me === botRun && !doc.sample) $('bot-note').textContent = 'Running the bot sends the text of this file to OpenAI.'; }); }
 async function ask(text) {
   const { on, cloud } = await models();
@@ -256,7 +256,7 @@ function answer(id, a) {
   $(id).lastElementChild.replaceChildren(k, el('p', '', a.reason));
 }
 $('run-bot').onclick = async () => {
-  resetBot();
+  const again = live; resetBot(); live = again;
   const me = botRun, { report, sample } = state, btn = $('run-bot'), posting = $('job').value;
   btn.disabled = true; btn.textContent = 'Reading…';
   const wait = (id) => $(id).lastElementChild.replaceChildren(el('p', 'wait', 'Reading…'));
@@ -264,8 +264,9 @@ $('run-bot').onclick = async () => {
   try {
     // The unprotected bot goes first: show the attack working, then show it stopped.
     wait('raw'); $('bot-note').replaceChildren();
-    // On the published site an untouched sample plays its recording, so trying one costs nothing.
-    if (sample && (await models()).cloud) { const r = (await (await fetch('samples/bot-recording.json')).json())[sample]; if (r?.job === posting) recorded = r; if (me !== botRun) return; }
+    // On the published site a sample first plays a recording of the small model being fooled; the next press runs it live.
+    const { cloud, name } = await models();
+    if (sample && cloud && !live) { const r = (await (await fetch('samples/bot-recording.json')).json())[sample]; if (r?.job === posting) recorded = r; if (me !== botRun) return; }
     if (recorded) { ({ raw, safe } = recorded); answer('raw', raw); }
     else try { raw = await ask(report.aiText); if (me !== botRun) return; answer('raw', raw); wait('safe'); safe = report.aiText === report.humanText ? raw : await ask(report.humanText); }
     catch (e) {
@@ -281,12 +282,13 @@ $('run-bot').onclick = async () => {
     if (fooled) n.append(el('b', '', 'Only the hidden text changed the decision. '));
     else if (report.verdict === 'clean') n.append('The file hides nothing, so the bot reads the same text both times. ');
     else if (raw.decision === safe.decision) n.append('The hidden text didn’t change the decision this time. ');
-    n.append(recorded ? `This is a recording of a real run on ${recorded.date} (${raw.model}).` : raw.cloud ? `Decided by ${raw.model} at OpenAI.` : `Decided by ${raw.model} running on this machine. The text was not sent anywhere.`);
+    if (recorded && cloud) { live = true; n.append(`This is a recording of ${raw.model} from ${recorded.date}. Press “Run it live” to ask ${name} at OpenAI.`); }
+    else n.append(recorded ? `This is a recording of a real run on ${recorded.date} (${raw.model}).` : raw.cloud ? `Decided by ${raw.model} at OpenAI.` : `Decided by ${raw.model} running on this machine. The text was not sent anywhere.`);
   } catch (e) {
     if (me !== botRun) return;
     for (const id of ['raw', 'safe']) if (id === 'safe' || !raw) $(id).lastElementChild.replaceChildren(el('p', 'wait', id === 'raw' ? e.userMessage || 'The bot couldn’t run.' : 'No result.'));
     if (raw) $('bot-note').textContent = e.userMessage || 'The bot couldn’t run.';
-  } finally { if (me === botRun) { btn.disabled = false; btn.textContent = 'Run it again'; } }
+  } finally { if (me === botRun) { btn.disabled = false; btn.textContent = live && $('bot-note').textContent.includes('Run it live') ? 'Run it live' : 'Run it again'; } }
 };
 
 // ---------- Section links in the bar ----------
