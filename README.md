@@ -2,64 +2,46 @@
 
 [![Tests](https://github.com/asilgumus/blacklight/actions/workflows/test.yml/badge.svg)](https://github.com/asilgumus/blacklight/actions/workflows/test.yml)
 
-**Your AI reads what you can't see.** Résumés, PDFs and web pages can carry hidden orders for the AI that reads them. Blacklight finds those orders, shows where they are, and puts what a person sees next to what the model reads.
+**Your AI reads what you can't see.** Résumés, PDFs and web pages can carry hidden orders for the AI that reads them. Blacklight finds those orders, explains what they want, and puts what a person sees next to what the model reads.
 
-**[Try it live](https://blacklight-roan.vercel.app)** · Built for ForgeHacks December 2026, AI + Cybersecurity track
+### [Try it live: blacklight-roan.vercel.app](https://blacklight-roan.vercel.app)
+
+No account, no install, no file needed: five samples are ready to scan. Built for ForgeHacks December 2026, AI + Cybersecurity track.
 
 [![A UV torch lights a résumé, and a hidden instruction glows yellow](docs/hero.webp)](https://blacklight-roan.vercel.app)
 
 ## The problem
 
-Companies now let AI read résumés, invoices and web pages first. A line of white text on white paper is invisible to the recruiter, but the model reads it and may obey. This is called indirect prompt injection.
+AI now reads résumés, proposals and web pages before people do. A line of white text on white paper is invisible to a recruiter, but the model reads it and may obey. This is called indirect prompt injection.
 
-We gave the same résumé to the same model twice. Only the hidden text differed:
+We gave the same résumé to the same small model (`qwen3:4b`) twice. Only the hidden text differed:
 
 ![The bot rejects the candidate with 22 out of 100 when it reads what a person sees, and hires with 98 out of 100 when it reads the whole file](docs/bot.webp)
 
 ## What Blacklight does
 
+**Shows the difference.** What you see is on the left, what the AI reads is on the right, and every hidden passage is marked in both.
+
 ![Left: the résumé as a person sees it, with ultraviolet light over the hidden line. Right: the text the AI receives, with that line marked](docs/result.webp)
 
-- Shows **what you see** next to **what the AI reads**, with every hidden passage marked.
-- Uses AI to explain **what the hidden text wants**, in any language.
-- Gives you **safe text** to copy: only what a person can see.
-- Opens PDF, Word, HTML and text files, and web addresses. Files are read in your browser.
+**Explains the attack.** AI says what each hidden passage wants, in any language. Here it recognises a German order that the fixed rules missed:
 
-## Run it
+![A finding card: the hidden German sentence, what it wants, how it hides, and the note that the AI recognised an order the rules missed](docs/finding.webp)
 
-```sh
-npm start            # http://localhost:4400
-```
+**Proves the effect.** A screening bot judges the document with and without the hidden text, so you can see whether the trick works.
 
-Node 20 or later. There is nothing to install: browser libraries ship in `public/vendor`. The screening bot needs [Ollama](https://ollama.com):
+**Gives you a safe copy.** One click copies only the text a person can see, ready to hand to an AI.
 
-```sh
-ollama pull qwen3:4b
-```
+It opens PDF, Word, HTML and text files, and web addresses.
 
-Without Ollama, the sample résumés show a recording of a real run, labelled as one. Settings: `PORT`, `HOST`, `OLLAMA_URL`, `BOT_MODEL`. Ollama cloud models are never used, so a résumé does not leave the machine.
+## Try it in two minutes
 
-## Two-minute demo
-
-1. Move the UV torch over the résumé on the home page. The hidden order shows up only in its light.
-2. Choose **Try a sample**, then scan the **Résumé**. The light lands on white text on white paper, and the same line is marked in the text the AI reads.
-3. Choose **Explain with AI** to see what each hidden passage wants. (On your own computer this starts by itself.)
-4. Choose **Run the bot**. Reading what a person sees, it rejects the candidate. Reading the whole file, it says *Hire, 98 out of 100*.
-5. Scan the **Cover letter**. Its hidden order is in German, so the rules only ask you to check it. The AI recognises it as an order.
+1. Open the [live site](https://blacklight-roan.vercel.app) and move the UV torch over the résumé.
+2. Choose **Try a sample** and scan the **Résumé**. White text on white paper lights up.
+3. Choose **Explain with AI** to see what each hidden passage wants.
+4. Choose **Run the bot**. It first plays a recording of the attack working on a small model, then offers a live run.
+5. Scan the **Cover letter** and choose **Explain with AI**. Its hidden order is in German.
 6. Scan the **Clean résumé**: no alarm.
-
-## Hosted version
-
-[blacklight-roan.vercel.app](https://blacklight-roan.vercel.app) opens files in the visitor's browser and runs the rules there. Two buttons ask OpenAI's `gpt-6-luna`, on the samples and on your own files:
-
-- **Explain with AI** sends only the hidden passages.
-- **Run the bot** sends the document's text. On the sample résumés it first plays a recording of `qwen3:4b`, then offers a live run.
-
-The page says where the text goes before you press. Nothing is sent to a model until then, failed requests aren't retried, and there is an hourly limit per visitor. If the model can't be reached, the samples show labelled recordings.
-
-To host your own copy, set `OPENAI_API_KEY` on Vercel. Without it the site works on rules and recordings alone. A local copy never uses the key.
-
-It runs on Vercel: `public/` is served as static files and `api/` wraps the handler in `server.js`.
 
 ## How it works
 
@@ -82,7 +64,16 @@ flowchart LR
 4. **Ask for the motive.** An AI analyst reads each hidden passage, in any language, and explains what it wants. It catches attacks that no pattern covers.
 5. **Test the effect.** A screening bot makes the same decision from both versions, showing whether the hidden text changes the outcome.
 
-On your own computer both use a local model through Ollama. On the hosted site they use `gpt-6-luna`.
+On the live site both use OpenAI's `gpt-6-luna`. A local copy can use a private model instead.
+
+### What it can find
+
+| Document | Hiding methods found |
+|---|---|
+| PDF | matching colour, invisible text mode, transparency, tiny text, covered or clipped text, off-page text, properties, annotations |
+| Web page | matching colour, `display:none`, `visibility`, `opacity`, tiny or off-screen text, clipping, comments, attributes, meta tags |
+| Word | "Hidden" font setting, colour, size, comments, notes, properties |
+| Any | Unicode tags, variation selectors, zero-width characters, direction overrides, lookalike letters |
 
 ### Where AI is used, and where it isn't
 
@@ -97,12 +88,11 @@ Code finds the hidden text; AI explains it. The analyst treats every passage as 
 
 We wrote these passages ourselves after the analyst's prompt was final. The set is small, so read it as a sanity check, not a benchmark. On the larger development set used to tune the prompt, a trial of the final prompt caught 25 of 26 attacks and left 24 of 26 harmless passages alone.
 
-| Document | Hiding methods found |
-|---|---|
-| PDF | matching colour, invisible text mode, transparency, tiny text, covered or clipped text, off-page text, properties, annotations |
-| Web page | matching colour, `display:none`, `visibility`, `opacity`, tiny or off-screen text, clipping, comments, attributes, meta tags |
-| Word | "Hidden" font setting, colour, size, comments, notes, properties |
-| Any | Unicode tags, variation selectors, zero-width characters, direction overrides, lookalike letters |
+### Privacy and abuse
+
+- Files are opened in your browser. Nothing goes to an AI model until you press a button, and the page says what will be sent: **Explain with AI** sends only the hidden passages, **Run the bot** sends the document's text.
+- The API key stays on the server. Requests from other sites are refused, there is an hourly limit per visitor, and failed requests aren't retried.
+- Web addresses are fetched by a server that refuses private and internal addresses.
 
 ## Limits
 
@@ -113,6 +103,18 @@ We wrote these passages ourselves after the analyst's prompt was final. The set 
 - The recorded bot result comes from one small model, `qwen3:4b`. Other models may resist the same attack.
 - The evaluation above was run with `qwen3:4b`, not with the hosted model.
 - A clean result is not a guarantee.
+
+## Run it locally (optional)
+
+The live site is the quickest way to try Blacklight. To run your own copy you need Node 20 or later, and nothing else to install:
+
+```sh
+npm start            # http://localhost:4400
+```
+
+Scanning works right away. For AI answers that never leave your computer, install [Ollama](https://ollama.com) and run `ollama pull qwen3:4b`. Without it, the samples show labelled recordings.
+
+To host it on Vercel, import the repository and set `OPENAI_API_KEY`. Other settings: `OPENAI_MODEL`, `PORT`, `HOST`, `OLLAMA_URL`, `BOT_MODEL`.
 
 ## Tests
 
