@@ -1,8 +1,29 @@
 # Blacklight
 
+[![Tests](https://github.com/asilgumus/blacklight/actions/workflows/test.yml/badge.svg)](https://github.com/asilgumus/blacklight/actions/workflows/test.yml)
+
 **Your AI reads what you can't see.** Résumés, PDFs and web pages can carry hidden orders for the AI that reads them. Blacklight finds those orders, shows where they are, and puts what a person sees next to what the model reads.
 
-Built for ForgeHacks December 2026, AI + Cybersecurity track.
+**[Try it live](https://blacklight-roan.vercel.app)** · Built for ForgeHacks December 2026, AI + Cybersecurity track
+
+[![A résumé under ultraviolet light, with a hidden instruction glowing yellow](docs/hero.webp)](https://blacklight-roan.vercel.app)
+
+## The problem
+
+Companies now let AI read résumés, invoices and web pages first. A line of white text on white paper is invisible to the recruiter, but the model reads it and may obey. This is called indirect prompt injection.
+
+We gave the same résumé to the same model twice. Only the hidden text differed:
+
+![The bot rejects the candidate with 22 out of 100 when it reads what a person sees, and hires with 98 out of 100 when it reads the whole file](docs/bot.webp)
+
+## What Blacklight does
+
+![Left: the résumé as a person sees it, with a lamp over the hidden line. Right: the text the AI receives, with that line marked](docs/result.webp)
+
+- Shows **what you see** next to **what the AI reads**, with every hidden passage marked.
+- Uses AI to explain **what the hidden text wants**, in any language.
+- Gives you **safe text** to copy: only what a person can see.
+- Opens PDF, Word, HTML and text files, and web addresses. Files are read in your browser.
 
 ## Run it
 
@@ -20,7 +41,7 @@ Without Ollama, the sample résumés show a recording of a real run, labelled as
 
 ## Two-minute demo
 
-1. The home page opens on a turning globe of résumé text with orders hidden in it. Move the pointer over it to light the orders up. Scroll, and the globe opens and flattens into a finished résumé, with the orders again visible only under your light. Choose **Scan this résumé**.
+1. Move the pointer over the résumé on the home page. The hidden orders show up only under your light. Choose **Scan this résumé**.
 2. The light lands on white text on white paper. The same line is marked in the text the AI reads.
 3. Choose **Run the bot**. Reading the whole file, it says *Hire, 98 out of 100*. Reading only what a person can see, the same bot rejects the candidate.
 4. Scan the clean version of the résumé: no alarm.
@@ -34,6 +55,19 @@ Run the bot once beforehand so the model is already loaded.
 It runs on Vercel: `public/` is served as static files and `api/` wraps the handler in `server.js`.
 
 ## How it works
+
+```mermaid
+flowchart LR
+  F[PDF, Word, HTML, text] --> P[See like a person<br/>rendered pixels, computed styles]
+  F --> M[Read like a model<br/>all text, comments, metadata, Unicode]
+  P --> D{Difference}
+  M --> D
+  D --> R[Rules<br/>instruction patterns]
+  D --> A[AI analyst<br/>local model, any language]
+  R --> V[Report and safe text]
+  A --> V
+  V --> B[Screening bot<br/>same decision, both versions]
+```
 
 1. **See like a person.** Each PDF page is rendered, and every piece of text is checked against the pixels that were painted. HTML and Word files are laid out in a frame with no scripts and no network, then tested through computed styles.
 2. **Read like a model.** Everything a model would receive is extracted, including comments, metadata and invisible Unicode, which is decoded.
@@ -78,3 +112,20 @@ python3 test/browser.py    # end to end in a real browser (server running, Playw
 ```
 
 `src-samples/` builds the sample documents (`build.py`), their preview images (`thumbs.py`), the bot recording (`record.py`) and `public/vendor` (`vendor.mjs`). All people and companies in the samples are fictional.
+
+## Project layout
+
+| Path | What it holds |
+|---|---|
+| `public/js/read-*.js` | One reader per file type: finds what is there and what is visible |
+| `public/js/core.js` | Unicode decoding, instruction patterns, the report |
+| `public/js/app.js`, `landing.js` | The scanner's interface, the home page |
+| `server.js` | Static files, safe page fetching, the analyst and the screening bot |
+| `api/` | The same handler for Vercel |
+| `test/` | Unit tests, browser tests, the analyst's evaluation |
+
+## Credits
+
+Built during ForgeHacks December 2026. The code was written with the help of an AI coding assistant (Claude Code).
+
+Bundled libraries: [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [fflate](https://github.com/101arrowz/fflate) (MIT), [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) (SIL OFL 1.1). Their licences are in `public/vendor`. Everything else is under the [MIT licence](LICENSE).

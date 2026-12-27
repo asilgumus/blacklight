@@ -43,7 +43,7 @@ async function open(name, load) {
   } catch (e) {
     if (id !== job) return;
     if (!e?.userMessage) console.error(e);
-    $('result').hidden = true; $('result').style.cssText = ''; document.body.classList.remove('tool'); $('back').hidden = true; $('start').hidden = false; $('start').classList.remove('held'); $('scan').scrollIntoView();
+    $('result').hidden = true; $('result').style.cssText = ''; document.body.classList.remove('tool'); $('back').hidden = true; $('start').hidden = false; $('scan').scrollIntoView();
     say(readable(e), true);
   }
 }

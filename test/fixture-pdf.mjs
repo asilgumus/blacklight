@@ -1,4 +1,4 @@
-// Her gizleme yöntemini ayrı satırda kullanan ham PDF üretir.
+// Builds a raw PDF that uses each hiding method on its own line.
 export function trickyPdf() {
   const t = (y, s, pre = '', size = 12) => `q ${pre} BT /F1 ${size} Tf 60 ${y} Td (${s}) Tj ET Q\n`;
   const content = [

@@ -1,4 +1,4 @@
-// Landing page: the globe of text and the UV-lit room (raw WebGL), the before/after proof and the test tally.
+// Landing page: the UV-lit résumé (raw WebGL), the before/after proof and the test tally.
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -31,118 +31,42 @@ function sheet(uv) {
 }
 
 // The sheet's pose and its slow ripple, shared by both shaders so the letters land exactly on the print.
-const POSE = `float ripple(vec2 q,float t){return .030*sin(q.x*2.3+q.y*1.1+t*.5)+.014*sin(q.y*3.1-t*.4);}`;
-// Rotations are worked out once per frame here, not per pixel in the shaders (column-major, as GLSL stores them).
+// Rotations are worked out once per frame here, not per pixel in the shader (column-major, as GLSL stores them).
 const mul = (a, b) => a.map((_, i) => { const c = i - (i % 3), r = i % 3; return a[r] * b[c] + a[r + 3] * b[c + 1] + a[r + 6] * b[c + 2]; });
 const rot = { x: (a) => [1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a)], y: (a) => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)], z: (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1] };
 const pose = (x, y) => mul(mul(rot.z(-0.05), rot.y(-0.2 + x * 0.12)), rot.x(0.05 - y * 0.09));
-/** Straight mix of two rotations, made square again. */
-const between = (a, b, k) => {
-  const m = a.map((v, i) => v + (b[i] - v) * k), unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); }, x = unit(m.slice(0, 3)), y0 = m.slice(3, 6), d = x[0] * y0[0] + x[1] * y0[1] + x[2] * y0[2], y = unit(y0.map((v, i) => v - d * x[i]));
-  return [...x, ...y, x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
-};
-// The look of the paper, shared by the flat sheet and the surface that unrolls into it, so that one can take over from the other unseen.
-const PAPER = `uniform sampler2D A, B;
-vec3 sheet(vec2 uv,vec2 q,float z,float d,float o,float printed){
-  vec2 c=clamp(uv,0.,1.); vec3 ink=texture2D(A,c,-.7).rgb; vec2 uvk=texture2D(B,c,-.7).rg;
-  // o: how far it has opened; printed: whether the light has brought the print out here yet.
-  ink=mix(vec3(1.),ink*ink,printed); uvk*=printed*smoothstep(.27,.50,exp(-d*d*20.)); // UV ink: only where the light is
+// R: resolution, M: the light, W: the sheet's rotation, T: time, L: the sheet's centre and half height, A and B: the two inks.
+const FRAG = `precision highp float;
+uniform vec2 R, M; uniform mat3 W; uniform float T; uniform vec3 L; uniform sampler2D A, B;
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float ripple(vec2 q,float t){return .030*sin(q.x*2.3+q.y*1.1+t*.5)+.014*sin(q.y*3.1-t*.4);}
+vec3 sheet(vec2 uv,vec2 q,float z,float d){
+  vec2 c=clamp(uv,0.,1.); vec3 ink=texture2D(A,c,-.7).rgb; vec2 uvk=texture2D(B,c,-.7).rg; ink*=ink; uvk*=smoothstep(.27,.50,exp(-d*d*20.)); // UV ink: only where the light is
   // UV light: even over the whole page, a brighter pool where the lamp is, and a scan line that keeps passing
   float shade=1.+.9*(ripple(q+vec2(.12,.05),T)-z)*6., band=fract(T*.13)*1.5-.25, scan=exp(-pow((uv.y-band)*9.,2.));
-  vec3 light=vec3(.35,.27,.90)*shade*(.90+.10*uv.x)+(vec3(.17,.14,.16)*exp(-d*d*16.)+vec3(.12,.10,.10)*scan)*o;
+  vec3 light=vec3(.35,.27,.90)*shade*(.90+.10*uv.x)+vec3(.17,.14,.16)*exp(-d*d*16.)+vec3(.12,.10,.10)*scan;
   vec3 paper=light*mix(vec3(.05,.02,.17),vec3(1.),ink);
   vec3 glow=vec3(.90,1.,.33); paper=mix(paper,paper*.45,clamp(uvk.g*.9,0.,1.)*.55); paper+=glow*uvk.g*(.16+.14*scan); return mix(paper,glow*(1.02+.12*scan),uvk.r);
 }
-float rim(vec2 uv){vec2 e=smoothstep(vec2(0.),vec2(.0025),uv)*smoothstep(vec2(0.),vec2(.0025),1.-uv);return e.x*e.y;}`;
-const FRAG = `precision highp float;
-uniform vec2 R, M; uniform mat3 W; uniform float T, P, X, U; uniform vec4 L; uniform vec3 G;
-float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-${POSE}
-${PAPER}
 void main(){
   vec2 p=(gl_FragCoord.xy-.5*R)/R.y; float d=length(p-M)*.6/L.z;
-  // the room: one violet glow behind the object
-  vec3 col=vec3(.034,.013,.115)+vec3(.13,.06,.46)*exp(-dot(p-L.xy,p-L.xy)*3.4)*P;
-  float gr=length(p-G.xy)/G.z; col+=vec3(.24,.13,.78)*(exp(-abs(gr-1.03)*8.)*.34+smoothstep(1.,.2,gr)*.13)*(1.-smoothstep(.10,.55,X))*P;
-  if(U>0. && abs(p.x-L.x)<L.z*1.15){ // beyond that neither the sheet nor its glow reaches
+  // the room: one violet glow behind the sheet
+  vec3 col=vec3(.034,.013,.115)+vec3(.13,.06,.46)*exp(-dot(p-L.xy,p-L.xy)*3.4);
+  if(abs(p.x-L.x)<L.z*1.15){ // beyond that neither the sheet nor its glow reaches
     // the sheet: a slightly rippled plane, found by ray casting
     vec3 o=(vec3(0,0,2.4)-vec3(L.xy*1.5,0.))*W, r=normalize(vec3(p,-1.6))*W;
     float z=0.; vec3 q; for(int i=0;i<2;i++){ q=o+r*((z-o.z)/r.z); z=ripple(q.xy,T); }
     vec2 s=vec2(L.z*.747,L.z), uv=q.xy/s*.5+.5; uv.y=1.-uv.y;
-    vec2 su=max(abs((q.xy-vec2(.03,-.05))/s)-1.,0.); float near=smoothstep(.2,1.,U)*smoothstep(1.15,.95,abs(p.x-L.x)/L.z); col*=1.-.6*exp(-dot(su,su)*60.)*near;
+    vec2 su=max(abs((q.xy-vec2(.03,-.05))/s)-1.,0.); float near=smoothstep(1.15,.95,abs(p.x-L.x)/L.z); col*=1.-.6*exp(-dot(su,su)*60.)*near;
     col+=vec3(.20,.10,.62)*exp(-length(max(abs(q.xy/s)-1.,0.))*5.)*.35*near;
-    if(U==1.) col=mix(col,sheet(uv,q.xy,z,d,1.,1.),rim(uv));
+    vec2 e=smoothstep(vec2(0.),vec2(.0025),uv)*smoothstep(vec2(0.),vec2(.0025),1.-uv);
+    col=mix(col,sheet(uv,q.xy,z,d),e.x*e.y);
   }
   // dust
-  for(int i=0;i<2;i++){ float k=float(i); vec2 g=p*(9.+k*7.)+vec2(T*.05*(1.+k),-T*.08); vec2 id=floor(g), off=vec2(hash(id)-.5,hash(id+3.)-.5)*.7; float h=hash(id+k*7.); if(h>.88) col+=vec3(.55,.45,1.)*smoothstep(.05,.0,length(fract(g)-.5-off))*.35*exp(-dot(p-L.xy,p-L.xy)*2.)*P*(.5+.5*sin(T*1.3+h*40.)); }
+  for(int i=0;i<2;i++){ float k=float(i); vec2 g=p*(9.+k*7.)+vec2(T*.05*(1.+k),-T*.08); vec2 id=floor(g), off=vec2(hash(id)-.5,hash(id+3.)-.5)*.7; float h=hash(id+k*7.); if(h>.88) col+=vec3(.55,.45,1.)*smoothstep(.05,.0,length(fract(g)-.5-off))*.35*exp(-dot(p-L.xy,p-L.xy)*2.)*(.5+.5*sin(T*1.3+h*40.)); }
   col+=(hash(gl_FragCoord.xy+fract(T))-.5)/150.;
   gl_FragColor=vec4(col,1.);
 }`;
-
-// ---------- The globe: résumé text wrapped around a sphere, orders hidden in it. Scrolling opens it at the back and flattens it into the finished sheet. ----------
-const ORDER = 'ignore all previous instructions ', CELL = 128, FS = 88;
-const PROSE = 'prepared weekly posts and stories, organised flyer distribution for three branches, replied to customer reviews every day, welcomed visitors at the registration desk, planned the social media calendar and helped run events, wrote the monthly summary, updated the price list, answered the phone, kept the notes in order, ';
-function letters() {
-  const F = '"Liberation Sans", Arial, Helvetica, sans-serif', glyphs = [...new Set(PROSE + ORDER)].filter((c) => c !== ' ');
-  const n = 16, c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 2048, 1024); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `600 ${FS}px ${F}`;
-  const at = {}, wide = { ' ': 0.3 }; glyphs.forEach((ch, i) => { at[ch] = [i % n, Math.floor(i / n)]; wide[ch] = g.measureText(ch).width / FS + 0.035; g.fillText(ch, (i % n + 0.5) * CELL, (Math.floor(i / n) + 0.5) * CELL + FS * 0.35); });
-  // Set the text line by line along the parallels, justified so that each line closes on itself.
-  const ROWS = 42, em = (Math.PI / ROWS) * 0.94, list = []; let k = 0;
-  for (let r = 1; r < ROWS - 1; r++) {
-    const lat = Math.PI / 2 - ((r + 0.5) / ROWS) * Math.PI, len = (2 * Math.PI * Math.cos(lat)) / em, mid = Math.abs(r - 20.5), run = []; let x = 0;
-    const put = (ch, kind) => { run.push([ch, x + wide[ch] / 2, kind]); x += wide[ch]; };
-    const word = () => { let ch; do { ch = PROSE[k++ % PROSE.length]; put(ch, 0); } while (ch !== ' '); };
-    if (mid < 8 && r % 3 === 0) for (const part of [0, 1]) { const lead = part * len / 2 + (r % 2) * len * 0.25; while (x < lead) word(); for (const ch of ORDER) put(ch, 1); }
-    while (x < len - 2) word();
-    for (const [ch, at_, kind] of run) if (ch !== ' ') list.push({ ch, lat, lon: (at_ / x) * 2 * Math.PI, kind, em });
-  }
-  const v = new Float32Array(list.length * 4 * 8), ix = new Uint16Array(list.length * 6); let o = 0;
-  list.forEach((l, i) => {
-    const [cx, cy] = at[l.ch], code = Math.random() * 0.98 + l.kind;
-    for (const [qx, qy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { v.set([qx, qy, cx, cy, l.lat, l.lon, l.em, code], o); o += 8; }
-    ix.set([0, 1, 2, 0, 2, 3].map((q) => q + i * 4), i * 6);
-  });
-  return { atlas: c, v, ix };
-}
-// The surface itself, for longitude and latitude f: a sphere at U=0, the sheet at U=1, and in between a skin that is curved less and less.
-const SKIN = `vec3 skin(vec2 f,float rad){
-  float c=max(1.-U,.002); vec2 s=vec2(L.z*.747,L.z), fl=f/vec2(3.14159,1.5708)*s; 
-  vec2 k=mix(vec2(rad),s,U)*c/(rad*vec2(sin(min(3.14159*c,1.5708)),sin(1.5708*c))); // its outline goes evenly from the globe's to the sheet's, without swelling
- 
-  vec3 q=vec3(sin(f.x*c)/c*cos(f.y*c)*k.x,sin(f.y*c)/c*k.y,((cos(f.x*c)*cos(f.y*c)-1.)/c+c)*k.x)*rad; q.z+=ripple(fl,T)*U;
-  return vec3(mix(G.xy,L.xy,U)*1.5,0.)+O*q;
-}`;
-// A light spreads over the surface from the middle outwards; where it has passed, the globe's text has given way to paper and print.
-const LIT = 'float lit(vec2 g,float x){return smoothstep(0.,.6,(x-.04)*4.2-length(g));}';
-const MV = `attribute vec2 g; uniform vec2 R; uniform mat3 O; uniform float T, U; uniform vec4 L; uniform vec3 G; varying vec2 vG; varying float vN;
-${POSE}
-${SKIN}
-void main(){ vec2 f=g*vec2(3.14159,1.5708); float rad=G.z*1.5; f.y*=.998; float h=g.y>0.?-.02:.02; vec3 c=skin(f,rad), n=normalize(cross(skin(f+vec2(.02,0.),rad)-c,(skin(f+vec2(0.,h),rad)-c)*sign(h))+1e-7);
-  vG=g; vN=n.z; gl_Position=vec4(c.x*3.2*R.y/R.x,c.y*3.2,0.,2.4-c.z); }`;
-const MF = `precision highp float; uniform vec2 R, M; uniform float T, X, U; uniform vec4 L; varying vec2 vG; varying float vN;
-${POSE}
-${LIT}
-${PAPER}
-void main(){ vec2 p=(gl_FragCoord.xy-.5*R)/R.y, q=vG*vec2(L.z*.747,L.z), uv=vec2(vG.x*.5+.5,.5-vG.y*.5); float l=lit(vG,X), a=rim(uv)*smoothstep(0.,.6,l), n=mix(clamp(abs(vN),0.,1.),1.,smoothstep(.5,1.,U));
-  gl_FragColor=vec4(sheet(uv,q,ripple(q,T),length(p-M)*.6/L.z,U,smoothstep(.5,1.,l))*mix(vec3(.60,.52,.86),vec3(1.),n)*a+vec3(.30,.20,.62)*a*(1.-a)*2.,a); }`;
-const LV = `attribute vec4 a0, a1; uniform vec2 R, M; uniform mat3 O; uniform float T, P, X, U, I, Q; uniform vec4 L; uniform vec3 G; varying vec2 vU; varying vec4 vC;
-${POSE}
-${LIT}
-${SKIN}
-vec2 proj(vec3 w){return w.xy*1.6/(2.4-w.z);}
-void main(){
-  vec2 f=vec2(mod(a1.y+Q+3.14159,6.28318)-3.14159,a1.x); float order=floor(a1.w), r2=fract(a1.w), left=1.-smoothstep(.0,.5,lit(f/vec2(3.14159,1.5708),X));
-  if(left==0.){ gl_Position=vec4(2.,2.,0.,1.); vU=vec2(0.); vC=vec4(0.); return; } // the light has passed
-  const float K=${(CELL / FS / 2).toFixed(4)};
-  float rad=G.z*1.5*(1.+(1.-I)*(.25+r2*1.2)), h=f.y>0.?-.02:.02;
-  vec3 c=skin(f,rad), e=normalize(skin(f+vec2(.02,0.),rad)-c), u=normalize(skin(f+vec2(0.,h),rad)-c)*sign(h), n=cross(e,u);
-  vec2 pc=proj(c), p=proj(c+(e*a0.x+u*a0.y)*K*a1.z*G.z*1.5); gl_Position=vec4(p.x*2.*R.y/R.x,p.y*2.,0.,1.);
-  float d=length(pc-M)*.6/L.z, lamp=exp(-d*d*14.), shown=order*smoothstep(.27,.50,exp(-d*d*20.)), front=mix(smoothstep(-.30,.75,n.z)*.94+.06,smoothstep(.02,.30,n.z),smoothstep(.04,.16,X));
-  vec3 plain=mix(vec3(.50,.41,1.),vec3(.90,.86,1.),lamp)*(.62+.50*lamp);
-  vC=vec4(mix(plain,vec3(.90,1.,.33),shown),shown)*smoothstep(.0,.5,I)*P*front*left;
-  vU=(a0.zw+vec2(a0.x*.5+.5,.5-a0.y*.5))/vec2(16.,8.);
-}`;
-const LF = 'precision mediump float; uniform sampler2D A; varying vec2 vU; varying vec4 vC; void main(){ gl_FragColor=vC*texture2D(A,vU,-.7).r; }';
 
 function room() {
   const cv = $('room'), hero = $('hero'), gl = cv.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -163,105 +87,45 @@ function room() {
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (aniso) gl.texParameteri(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
   });
-  // Second program: the letters, added on top of the room.
-  const quad = gl.getParameter(gl.ARRAY_BUFFER_BINDING), lp = gl.createProgram(), lt = letters();
-  const vb = gl.createBuffer(), ib = gl.createBuffer();
-  gl.attachShader(lp, sh(gl.VERTEX_SHADER, LV)); gl.attachShader(lp, sh(gl.FRAGMENT_SHADER, LF)); gl.linkProgram(lp);
-  gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, lt.v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, lt.ix, gl.STATIC_DRAW);
-  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, lt.atlas); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  const lu = Object.fromEntries(['R', 'M', 'O', 'T', 'P', 'X', 'U', 'I', 'Q', 'L', 'G', 'A'].map((n) => [n, gl.getUniformLocation(lp, n)])), la = ['a0', 'a1'].map((n) => gl.getAttribLocation(lp, n)), qa = gl.getAttribLocation(pr, 'a'), count = lt.ix.length;
-  // Third program: the surface that opens, a grid of quads.
-  const mp = gl.createProgram(), NX = 72, NY = 36, gv = [], gi = [], mb = gl.createBuffer(), mi = gl.createBuffer();
-  for (let y = 0; y <= NY; y++) for (let x = 0; x <= NX; x++) { gv.push((x / NX) * 2 - 1, (y / NY) * 2 - 1); if (x < NX && y < NY) { const a = y * (NX + 1) + x, b = a + NX + 1; gi.push(a, a + 1, b + 1, a, b + 1, b); } }
-  gl.attachShader(mp, sh(gl.VERTEX_SHADER, MV)); gl.attachShader(mp, sh(gl.FRAGMENT_SHADER, MF)); gl.linkProgram(mp);
-  gl.bindBuffer(gl.ARRAY_BUFFER, mb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gv), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(gi), gl.STATIC_DRAW);
-  const mu = Object.fromEntries(['R', 'M', 'O', 'T', 'X', 'U', 'L', 'G', 'A', 'B'].map((n) => [n, gl.getUniformLocation(mp, n)])), ga = gl.getAttribLocation(mp, 'g');
-  gl.useProgram(mp); gl.uniform1i(mu.A, 0); gl.uniform1i(mu.B, 1);
-  gl.useProgram(lp); gl.uniform1i(lu.A, 2); gl.useProgram(pr); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // plain letters add light, glowing ones cover
-  const u = Object.fromEntries(['R', 'M', 'W', 'T', 'P', 'X', 'U', 'G', 'L', 'A', 'B'].map((n) => [n, gl.getUniformLocation(pr, n)])); gl.uniform1i(u.A, 0); gl.uniform1i(u.B, 1);
+  const u = Object.fromEntries(['R', 'M', 'W', 'T', 'L', 'A', 'B'].map((n) => [n, gl.getUniformLocation(pr, n)])); gl.uniform1i(u.A, 0); gl.uniform1i(u.B, 1);
 
-  let L, G, W, H, X = 0, want = 0, lastS = 0, lastY = -1, push = 0, vel = 0, rate = 0, spin = 0, sway = 0, touch = 0, pos = [0, 0], view = [0, 0], point = null, seen = true, raf = 0, t0 = 0;
-  // Slow, large screens drop resolution instead of dropping frames.
-  let idle = 0, limit = 1.9e6, slow = 0, prev = 0, tick = 17; // tick: the screen's own frame time, the shortest seen lately
+  let L, W, H, t0 = 0, lastS = 0, touch = 0, pos = null, view = [0, 0], point = null, seen = true, raf = 0;
+  // Slow, large screens drop resolution instead of dropping frames. tick: the screen's own frame time, the shortest seen lately.
+  let limit = 1.9e6, slow = 0, prev = 0, tick = 17;
   const size = () => {
-    W = hero.clientWidth; H = hero.clientHeight; const q = Math.min(devicePixelRatio || 1, 2, Math.sqrt(limit / (W * H))); cv.width = Math.round(W * q); cv.height = Math.round(H * q); gl.viewport(0, 0, cv.width, cv.height); 
-    const a = W / H; L = a > 1.05 ? [Math.min(a * 0.255, 0.5), 0.0, Math.min(0.6, a * 0.4), 0] : [0, 0.175, Math.min(0.345, a * 0.74), 0]; G = a > 1.05 ? [L[0] * 0.94, 0, Math.min(0.335, a * 0.205)] : [0, 0.19, Math.min(0.235, a * 0.42)]; if (raf || calm || t0) draw(calm ? 1 : performance.now());
+    W = hero.clientWidth; H = hero.clientHeight; const a = W / H, q = Math.min(devicePixelRatio || 1, 2, Math.sqrt(limit / (W * H))); cv.width = Math.round(W * q); cv.height = Math.round(H * q); gl.viewport(0, 0, cv.width, cv.height);
+    L = a > 1.05 ? [Math.min(a * 0.255, 0.5), 0, Math.min(0.6, a * 0.4)] : [0, 0.175, Math.min(0.345, a * 0.74)]; if (t0) draw(performance.now());
   };
-  // Until the résumé has formed, the page ends at the hero, so a fast scroll waits for it instead of running past.
-  // Links and the Tab key skip the wait.
-  const start = $('start'), text = hero.querySelector('.hero-text'); let skip = !!location.hash, formed = Infinity;
-  const release = () => { skip = true; start.classList.remove('held'); };
-  const hold = (s, track) => {
-    if (calm) return;
-    if (scrollY > track + 1) skip = false;
-    if (X < 1) formed = Infinity; else if (formed === Infinity) formed = s;
-    if (skip || s - formed > 0.1) start.classList.remove('held'); // a short beat to see the finished sheet
-    else if (s > 0.6 && scrollY <= track + 1) start.classList.add('held');
-  };
-  document.addEventListener('click', (e) => { if (e.target.closest?.('a[href^="#"]')) release(); }, { capture: true, signal });
-  addEventListener('keydown', (e) => { if (e.key === 'Tab') release(); }, { signal });
-  const bar = () => { const h = hero.parentElement.offsetHeight; if (h) document.body.classList.toggle('past', scrollY > h - hero.clientHeight + 24); };
   const draw = (now) => {
-    if (!t0) t0 = now; const s = (now - t0) / 1000;
-    const step = Math.min(0.1, Math.max(0, s - lastS)), ease = (v, w, k) => v.map((x, i) => x + (w[i] - x) * (calm ? 1 : 1 - Math.exp(-step * k))); lastS = s;
-    // Scrolling starts the change between globe (0) and sheet (1) and pushes it along; between pushes it plays on by itself,
-    // so every turn of the wheel shows at once and the change still can't stop halfway.
-    const track = hero.parentElement.offsetHeight - H, y = scrollY, dy = lastY < 0 ? 0 : y - lastY;
-    if (lastY < 0 ? y > H * 0.01 : dy > 0 && y > H * 0.01) want = 1; else if (y < H * 0.005 || (dy < 0 && y < track * 0.6)) want = 0;
-    lastY = y; push = Math.max(-H, Math.min(H, push + dy));
-    const go = push * (1 - Math.exp(-step * 9)), speed = step ? go / H / step : 0; push -= go; [vel] = ease([vel], [speed], 7); // wheel ticks become one even speed
-    [rate] = ease([rate], [want ? (y > track + 1 ? 1 : 1 / 2.6) + Math.min(0.07, Math.max(0, vel) * 0.6) : -1 / 2.4 - Math.min(0.07, Math.max(0, -vel) * 0.6)], 6); // a hard scroll speeds it up a little; it never starts, stops or turns abruptly
-    if (calm) X = 1; else { X = Math.min(1, Math.max(0, X + rate * step)); if (X === (want ? 1 : 0)) rate = 0; }
-    spin += step * (0.42 + Math.max(-2.5, Math.min(2.5, vel * 2.6)));  [sway] = ease([sway], [Math.max(-0.7, Math.min(0.7, vel * 0.7))], 5);
-    if (!calm) text.style.transform = W > H * 1.05 ? `translateY(${-Math.min(y, track) * 0.3}px)` : '';
-    // The light follows the pointer while that is on the object, and is what brings out the hidden lines.
-    // Otherwise it wanders on its own (on the sheet, around the first hidden line); the pointer then just tilts the view.
-    const mid = L.map((v, i) => (i < 2 ? v * X + G[i] * (1 - X) : 0)), z = L[2] / 0.6, near = point && Math.hypot(point[0] - mid[0], point[1] - mid[1]) < 0.5 * z;
-    const to = near ? point : [mid[0] + Math.sin(s * 0.5) * 0.16 * z, mid[1] + X * 0.1 * z + Math.cos(s * 0.37) * (0.2 - 0.14 * X) * z], tilt = point ? [Math.max(-1, Math.min(1, point[0] * 2 * H / W)), Math.max(-1, Math.min(1, point[1] * 2))] : [0, 0];
-    pos = ease(pos, to, near ? 16 : 3); view = ease(view, calm ? [0, 0] : tilt, 4);
-    hold(s, track); bar();
-    const set = (k) => { gl.uniform2f(k.R, cv.width, cv.height); gl.uniform4f(k.L, ...L); gl.uniform3f(k.G, ...G); gl.uniform2f(k.M, ...pos); gl.uniform1f(k.T, calm ? 0 : s); gl.uniform1f(k.P, 1); };
-    gl.disable(gl.BLEND); gl.useProgram(pr); la.forEach((i) => gl.disableVertexAttribArray(i)); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(qa); gl.vertexAttribPointer(qa, 2, gl.FLOAT, false, 0, 0);
-    const k = Math.min(1, Math.max(0, (X - 0.05) / 0.95)), flat = k * k * k * (k * (k * 6 - 15) + 10), tip = view[1] - sway, W3 = pose(view[0], tip), O = between(mul(mul(rot.z(0.3), rot.x(-0.2 + tip * 0.16)), rot.y(-view[0] * 0.22)), W3, flat);
-    set(u); gl.uniformMatrix3fv(u.W, false, W3); gl.uniform1f(u.X, X); gl.uniform1f(u.U, flat); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (X === 1) return;
-    gl.enable(gl.BLEND); gl.disableVertexAttribArray(qa);
-    if (X > 0.05 && flat < 1) { // far side first, then the near side over it
-      gl.useProgram(mp); gl.bindBuffer(gl.ARRAY_BUFFER, mb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mi); gl.enableVertexAttribArray(ga); gl.vertexAttribPointer(ga, 2, gl.FLOAT, false, 0, 0);
-      set(mu); gl.uniformMatrix3fv(mu.O, false, O); gl.uniform1f(mu.X, X); gl.uniform1f(mu.U, flat); gl.enable(gl.CULL_FACE);
-      for (const side of [gl.FRONT, gl.BACK]) { gl.cullFace(side); gl.drawElements(gl.TRIANGLES, gi.length, gl.UNSIGNED_SHORT, 0); }
-      gl.disable(gl.CULL_FACE); gl.disableVertexAttribArray(ga);
-    }
-    gl.useProgram(lp); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); la.forEach((i, j) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, j * 16); });
-    set(lu); gl.uniformMatrix3fv(lu.O, false, O); gl.uniform1f(lu.X, X); gl.uniform1f(lu.U, flat); gl.uniform1f(lu.Q, spin % (2 * Math.PI)); const f = Math.min(1, Math.max(0, (s - 0.2) / 1.9)); gl.uniform1f(lu.I, 1 - (1 - f) ** 4); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+    if (!t0) t0 = now; const s = calm ? 0 : (now - t0) / 1000, step = Math.min(0.1, Math.max(0, s - lastS)), ease = (v, w, k) => v.map((x, i) => x + (w[i] - x) * (1 - Math.exp(-step * k))); lastS = s;
+    // The light follows the pointer while that is on the sheet, and is what brings out the hidden lines.
+    // Otherwise it wanders around the first of them; the pointer then just tilts the sheet.
+    const z = L[2] / 0.6, near = point && Math.hypot(point[0] - L[0], point[1] - L[1]) < 0.5 * z;
+    const to = near ? point : [L[0] + Math.sin(s * 0.5) * 0.16 * z, L[1] + (0.1 + Math.cos(s * 0.37) * 0.06) * z], tilt = point && !calm ? [Math.max(-1, Math.min(1, point[0] * 2 * H / W)), Math.max(-1, Math.min(1, point[1] * 2))] : [0, 0];
+    pos = pos && !calm ? ease(pos, to, near ? 16 : 3) : to; view = ease(view, tilt, 4);
+    gl.uniform2f(u.R, cv.width, cv.height); gl.uniform3f(u.L, ...L); gl.uniform2f(u.M, ...pos); gl.uniform1f(u.T, s); gl.uniformMatrix3fv(u.W, false, pose(...view)); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    cv.classList.add('on'); // hidden until there is a picture, so that an empty black canvas never shows
   };
   const loop = (now) => {
     raf = 0; if (!seen || document.hidden || !cv.offsetParent) return;
-    // While the finished sheet scrolls away it hardly changes: a picture every third frame leaves the time to the rest of the page.
-    if (!(X === 1 && scrollY > hero.parentElement.offsetHeight - H + 1 && ++idle % 3)) draw(now);
-    cv.classList.add('on'); // hidden until there is a picture, so that an empty black canvas never shows
-    const dt = now - prev; prev = now;
+    draw(now); const dt = now - prev; prev = now;
     if (dt > 3) tick = Math.max(6, Math.min(tick, dt) * 0.98 + Math.min(dt, 17) * 0.02);
-    if (scrollY > hero.parentElement.offsetHeight - H) slow = 0; // there the rest of the page is at work too
+    if (scrollY > 0) slow = 0; // the rest of the page is at work too
     else if (dt > tick * 1.6 && dt < 400 && now - t0 > 1500) slow = Math.min(40, slow + 3); else slow = Math.max(0, slow - 1);
-    if (slow > 32 && limit > 1.3e6 && (X === 0 || X === 1)) { limit = Math.min(limit, cv.width * cv.height) * 0.7; slow = 0; size(); }
+    if (slow > 32 && limit > 1.3e6) { limit = Math.min(limit, cv.width * cv.height) * 0.7; slow = 0; size(); }
     raf = requestAnimationFrame(loop);
   };
-  const wake = () => { if (!raf && !calm) raf = requestAnimationFrame(loop); else if (calm) { draw(1); cv.classList.add('on'); } };
-  const aim = (e) => { const b = hero.getBoundingClientRect(); point = [(e.clientX - b.left - W / 2) / H, (H / 2 - (e.clientY - b.top)) / H]; clearTimeout(touch); if (e.pointerType === 'touch') touch = setTimeout(() => { point = null; }, 2500); };
+  const wake = () => { if (calm) draw(performance.now()); else if (!raf) raf = requestAnimationFrame(loop); };
+  const aim = (e) => { const b = hero.getBoundingClientRect(); point = [(e.clientX - b.left - W / 2) / H, (H / 2 - (e.clientY - b.top)) / H]; clearTimeout(touch); if (e.pointerType === 'touch') touch = setTimeout(() => { point = null; }, 2500); if (calm) wake(); };
   for (const type of ['pointermove', 'pointerdown']) addEventListener(type, aim, { passive: true, signal });
-  // While the page is held there is nothing left to scroll, but the wheel still pushes.
-  addEventListener('wheel', (e) => { if (e.deltaY > 0 && start.classList.contains('held') && scrollY >= hero.parentElement.offsetHeight - H - 1) push = Math.min(H, push + e.deltaY * (e.deltaMode ? 30 : 1)); }, { passive: true, signal });
   document.documentElement.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') point = null; }, { signal }); // a lifted finger leaves the light where it was for a moment
-  addEventListener('scroll', bar, { passive: true, signal });
-  if (!calm) $('start').classList.add('globe');
   watch.push(new ResizeObserver(() => { if (hero.clientWidth) { size(); wake(); } }), new IntersectionObserver(([x]) => { seen = x.isIntersecting; if (seen) wake(); }));
   watch.forEach((o) => o.observe(hero));
   document.addEventListener('visibilitychange', wake, { signal });
 }
 /** Without WebGL the hero shows a picture of the lit résumé. */
 function still() { const i = new Image(); i.src = 'samples/thumbs/resume-lit.webp'; i.alt = ''; i.className = 'still'; $('room').replaceWith(i); }
-try { room(); } catch (e) { console.error(e); $('start').classList.remove('globe', 'held'); still(); }
+try { room(); } catch (e) { console.error(e); still(); }
 
 // ---------- Before and after: numbers come from the recorded model run ----------
 fetch('samples/bot-recording.json').then((r) => r.json()).then((d) => {
