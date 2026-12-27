@@ -6,6 +6,8 @@
 
 ### [Try it live: blacklight-roan.vercel.app](https://blacklight-roan.vercel.app)
 
+### [Watch the demo video](https://www.youtube.com/watch?v=Lf9E-MeMFg8)
+
 No account, no install, no file needed: five samples are ready to scan. Built for ForgeHacks December 2026, AI + Cybersecurity track.
 
 [![A UV torch lights a résumé, and a hidden instruction glows yellow](docs/hero.webp)](https://blacklight-roan.vercel.app)
