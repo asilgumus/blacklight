@@ -28,7 +28,7 @@ async function read(name, bytes, host) {
 
 async function open(name, load) {
   const id = ++job;
-  $('start').hidden = true; $('result').hidden = true; document.body.classList.add('tool'); $('back').hidden = false;
+  $('start').hidden = true; $('result').hidden = $('steps').hidden = true; document.body.classList.add('tool'); $('back').hidden = false;
   say(`Scanning ${name}…`); scrollTo(0, 0);
   // The readers measure layout, so the result area must be renderable while they work.
   $('result').hidden = false; $('result').style.cssText = 'visibility:hidden;height:0;overflow:hidden';
@@ -73,6 +73,14 @@ function headline({ verdict, findings }) {
   return rev.length === 1 ? 'One suspicious passage to review.' : `${count(rev.length)[0].toUpperCase() + count(rev.length).slice(1)} suspicious passages to review.`;
 }
 
+/** One sentence under the headline: what this means for whoever opened the file. */
+function gist({ verdict, findings }) {
+  const shown = findings.filter((f) => f.level !== 'info'), hidden = shown.filter((f) => f.reason !== 'visible');
+  if (verdict === 'clean') return findings.length ? 'Some text is hidden, but none of it gives orders to an AI.' : 'People and AI read the same text in this file.';
+  if (!hidden.length) return 'Read the marked text before you give this file to an AI.';
+  return verdict === 'critical' ? 'People can’t see this text, but an AI that reads the file can, and may obey it.' : 'An AI reads text here that you can’t see. Check it before you trust the file.';
+}
+
 function show() {
   const { report, name, notes, width, height } = state;
   say('');
@@ -94,6 +102,7 @@ function show() {
   renderFindings(); lampAll(false);
   $('routine').open = false;
   $('bot').hidden = state.kind === 'html' || ['proposal.docx', 'cover-letter.pdf'].includes(state.sample) || !report.humanText; resetBot();
+  $('steps').hidden = false; $('steps').lastElementChild.hidden = $('bot').hidden; spy();
   $('verdict').focus({ preventScroll: true }); scrollTo(0, 0);
   const first = report.findings.find((f) => f.level !== 'info' && f.spot);
   if (first) reveal(first, true);
@@ -102,10 +111,13 @@ function show() {
 
 /** Everything that depends on finding levels; runs again whenever the analyst raises one. */
 function renderFindings() {
-  const { report } = state, shown = report.findings.filter((f) => f.level !== 'info'), info = report.findings.filter((f) => f.level === 'info');
+  const { report } = state, shown = report.findings.filter((f) => f.level !== 'info'); shown.forEach((f, i) => { f.n = i + 1; });
+  const info = report.findings.filter((f) => f.level === 'info');
   $('result').className = 'result ' + report.verdict;
-  $('verdict').textContent = headline(report);
-  for (const m of $('ai').querySelectorAll('mark')) { const f = byId(m.dataset.f); m.classList.toggle('info', f.level === 'info'); m.classList.toggle('seen', f.reason === 'visible'); }
+  $('verdict').textContent = headline(report); $('gist').textContent = gist(report); $('n-found').textContent = shown.length || '';
+  const lit = shown.some((f) => f.reason !== 'visible'), seenBy = new Set();
+  $('tip-human').textContent = lit ? 'Move over the page to light up hidden text' : 'The page as people see it'; $('tip-ai').textContent = lit ? 'Yellow text is hidden from you' : shown.length ? 'Underlined text gives orders to an AI' : 'All text in the file';
+  for (const m of $('ai').querySelectorAll('mark')) { const f = byId(m.dataset.f); m.classList.toggle('info', f.level === 'info'); m.classList.toggle('seen', f.reason === 'visible'); if (f.n && !seenBy.has(f)) { seenBy.add(f); m.dataset.n = f.n; } else delete m.dataset.n; }
   drawInk(shown);
   $('lamp').hidden = !$('ink').children.length; $('lampbox').hidden = $('lamp').hidden;
   $('findings').replaceChildren(...(shown.length ? shown.map(findingRow) : [el('li', 'none', report.humanText ? (info.length ? 'Nothing here is addressed to an AI.' : 'The text people see and the text in the file are the same.') : 'There was no text to scan.')]));
@@ -159,17 +171,16 @@ async function analyse(doc, asked) {
 }
 
 function findingRow(f) {
-  const li = el('li', 'f'), b = el('button'); b.type = 'button';
-  const left = el('span'), right = el('span'), [title, why] = REASONS[f.reason];
-  left.append(el('b', '', title)); b.title = why;
-  if (f.page && state.kind === 'pdf') left.append(el('span', 'where', `Page ${f.page}`));
-  right.append(el('q', '', f.text));
-  if (f.goal) { const g = el('span', 'goal'); g.append(el('b', '', f.level === 'info' ? 'Purpose: ' : 'What it wants: '), f.goal); right.append(g); }
-  if (f.raised) right.append(el('span', 'rule', 'Caught by AI, missed by the rules'));
-  if (f.matches.length) right.append(el('span', 'rule', f.matches.map((m, i) => (i ? m.label[0].toLowerCase() + m.label.slice(1) : m.label)).join(', ')));
-  if (!f.matches.length && !f.raised) right.append(el('span', f.level === 'critical' ? 'rule' : 'why', f.level === 'critical' ? 'Deliberately encoded in invisible characters' : f.reason === 'homoglyph' ? 'Could be a spoofed name or an attempt to dodge a filter.' : 'No command. Possibly keyword stuffing.'));
-  b.append(left, right); b.onclick = () => { reveal(f); $('human').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); };
-  li.append(b); return li;
+  const li = el('li', 'f ' + f.level), side = el('div', 'side'), body = el('div'), facts = el('dl'), [title, why] = REASONS[f.reason];
+  const fact = (k, v, tip) => { const d = el('dd', k === 'What it wants' ? 'goal' : '', v); if (tip) d.title = tip; facts.append(el('dt', '', k), d); };
+  side.append(el('span', 'num', f.n), el('span', 'tag', f.level !== 'critical' ? 'To check' : f.reason === 'visible' ? 'Order to AI' : 'Hidden order'));
+  if (f.goal) fact('What it wants', f.goal);
+  fact(f.reason === 'visible' ? 'Where' : 'How it hides', title + (f.page && state.kind === 'pdf' ? `, page ${f.page}` : ''), why);
+  fact('Why we flag it', f.raised ? 'The AI recognised an order that the rules missed' : f.matches.length ? f.matches.map((m, i) => (i ? m.label[0].toLowerCase() + m.label.slice(1) : m.label)).join(', ') : f.level === 'critical' ? 'Deliberately encoded in invisible characters' : f.reason === 'homoglyph' ? 'Could be a spoofed name or an attempt to dodge a filter' : 'Hidden, but gives no order. Possibly keyword stuffing');
+  body.append(el('q', '', f.text), facts);
+  const b = el('button', 'quiet', 'Show in document'); b.type = 'button'; b.setAttribute('aria-label', `Show finding ${f.n} in the document`);
+  b.onclick = () => { reveal(f); $('compare').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }); };
+  li.append(side, body, b); return li;
 }
 
 // ---------- The lamp ----------
@@ -278,9 +289,21 @@ $('run-bot').onclick = async () => {
   } finally { if (me === botRun) { btn.disabled = false; btn.textContent = 'Run it again'; } }
 };
 
+// ---------- Section links in the bar ----------
+/** Marks the section being read. */
+function spy() {
+  if ($('steps').hidden) return;
+  const links = [...$('steps').children].filter((a) => !a.hidden), end = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+  let now = links[0]; for (const a of links) if (document.querySelector(a.hash).getBoundingClientRect().top < innerHeight * 0.4) now = a;
+  if (end && scrollY > 0) now = links.at(-1);
+  for (const a of links) a === now ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current');
+}
+addEventListener('scroll', spy, { passive: true });
+$('steps').onclick = (e) => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); document.querySelector(a.hash).scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }); };
+
 // ---------- Inputs ----------
 $('copy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(state.report.humanText); } catch { ok = false; } $('copy').textContent = ok ? 'Safe text copied' : 'Couldn’t copy'; setTimeout(() => ($('copy').textContent = 'Copy safe text'), 1800); };
-$('back').onclick = () => { job++; botRun++; say(''); $('result').hidden = true; $('back').hidden = true; $('start').hidden = false; document.body.classList.remove('tool'); scrollTo(0, 0); };
+$('back').onclick = () => { job++; botRun++; say(''); $('result').hidden = true; $('back').hidden = $('steps').hidden = true; $('start').hidden = false; document.body.classList.remove('tool'); scrollTo(0, 0); };
 $('file').onchange = (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
 $('url-form').onsubmit = (e) => { e.preventDefault(); let u = $('url').value.trim(); if (!u) return $('url').focus(); if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = 'https://' + u; openUrl(u); };
 document.querySelectorAll('[data-sample]').forEach((b) => (b.onclick = () => openSample(b.dataset.sample)));

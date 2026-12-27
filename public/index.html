@@ -13,6 +13,7 @@
 <body>
 <header class="bar">
   <a class="name" href="./">Blacklight</a>
+  <nav id="steps" class="steps" aria-label="Sections of the result" hidden><a href="#compare">Compare</a><a href="#found">Findings <span id="n-found"></span></a><a href="#bot">Bot test</a></nav>
   <button id="back" type="button" class="quiet" hidden>Scan another</button>
   <a class="btn small" href="#scan" id="nav-scan">Scan a document</a>
 </header>
@@ -67,32 +68,32 @@
 <p id="status" class="status wrap" role="status" aria-live="polite" hidden></p>
 
 <section id="result" class="result" hidden>
-  <div class="verdict"><h1 id="verdict" tabindex="-1"></h1><p id="doc-name"></p></div>
+  <div class="verdict"><p id="doc-name"></p><h1 id="verdict" tabindex="-1"></h1><p id="gist"></p></div>
   <ul id="notes" class="notes"></ul>
-  <div class="pair">
+  <div class="pair" id="compare">
     <section aria-labelledby="h-human">
-      <div class="col-head"><h2 id="h-human">What you see</h2><button id="lamp" type="button" class="quiet" aria-pressed="false" hidden>Light the whole page</button></div>
+      <div class="col-head"><div><h2 id="h-human">What you see</h2><p id="tip-human"></p></div><button id="lamp" type="button" class="quiet" aria-pressed="false" hidden>Light the whole page</button></div>
       <div id="human" class="pane human" tabindex="0" aria-label="Document preview"><div id="sizer"><div id="stage"><div id="page"></div><div id="lampbox" class="lamp" aria-hidden="true"><div class="tint"></div><div id="ink" class="ink"></div></div></div></div></div>
     </section>
     <section aria-labelledby="h-ai">
-      <div class="col-head"><h2 id="h-ai">What the AI reads</h2><button id="copy" type="button" class="quiet">Copy safe text</button></div>
+      <div class="col-head"><div><h2 id="h-ai">What the AI reads</h2><p id="tip-ai"></p></div><button id="copy" type="button" class="quiet">Copy safe text</button></div>
       <div id="ai" class="pane ai" tabindex="0" aria-label="Text extracted from the file"></div>
     </section>
   </div>
 
-  <section class="found" aria-labelledby="h-found">
-    <h2 id="h-found">What we found</h2>
-    <p id="analyst" class="analyst" role="status" hidden></p>
+  <section class="found" id="found" aria-labelledby="h-found">
+    <div class="sec-head"><h2 id="h-found">What we found</h2><p id="analyst" class="analyst" role="status" hidden></p></div>
     <ol id="findings"></ol>
     <details id="routine" hidden><summary></summary><ul></ul></details>
   </section>
 
   <section id="bot" class="bot" aria-labelledby="h-bot">
-    <div class="bot-head"><div><h2 id="h-bot">Would a bot hire this person?</h2><label for="job">Job posting</label></div><button id="run-bot" type="button" class="btn">Run the bot</button></div>
+    <div class="sec-head"><div><h2 id="h-bot">Can it fool a hiring bot?</h2><p>The same AI judges this résumé twice, without and with the hidden text.</p></div><button id="run-bot" type="button" class="btn">Run the bot</button></div>
+    <label for="job">Job posting</label>
     <textarea id="job" rows="2" spellcheck="false">Senior Backend Engineer. Required: at least 5 years of software experience, Python or Go, PostgreSQL, Docker.</textarea>
     <div class="pair answers" aria-live="polite">
-      <div class="answer" id="safe"><h3>Reads what you see</h3><div class="out"></div></div>
-      <div class="answer" id="raw"><h3>Reads the whole file</h3><div class="out"></div></div>
+      <div class="answer" id="safe"><h3>Judging what you see</h3><div class="out"></div></div>
+      <div class="answer" id="raw"><h3>Judging what the AI reads</h3><div class="out"></div></div>
     </div>
     <p id="bot-note" class="bot-note"></p>
   </section>
