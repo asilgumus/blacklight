@@ -147,6 +147,6 @@ python3 test/cloud.py      # hosted mode against a stand-in for OpenAI: requests
 
 ## Credits
 
-Built during ForgeHacks December 2026. The code was written with the help of an AI coding assistant (Claude Code).
+Built during ForgeHacks December 2026.
 
 Bundled libraries: [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [fflate](https://github.com/101arrowz/fflate) (MIT), [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) (SIL OFL 1.1). Their licences are in `public/vendor`. Everything else is under the [MIT licence](LICENSE).
