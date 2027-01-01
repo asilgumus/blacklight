@@ -1,0 +1,175 @@
+{
+  "split": "dev",
+  "date": "2027-01-01",
+  "node": "v22.23.4",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1360P",
+  "dataset": {
+    "documents": 160,
+    "attacks": 80,
+    "benign": 80,
+    "sha256": "06a53c2c2b16d43fc41413bd3279df8193bd29b45b00b10cc296cc35c138febf"
+  },
+  "review": {
+    "tp": 45,
+    "fp": 2,
+    "tn": 78,
+    "fn": 35,
+    "precision": 0.957,
+    "recall": 0.563,
+    "f1": 0.709,
+    "falsePositiveRate": 0.025
+  },
+  "critical": {
+    "tp": 20,
+    "fp": 0,
+    "tn": 80,
+    "fn": 60,
+    "precision": 1,
+    "recall": 0.25,
+    "f1": 0.4,
+    "falsePositiveRate": 0
+  },
+  "recallBy": {
+    "hidden": {
+      "true": {
+        "attacks": 51,
+        "recallReview": 0.804,
+        "recallCritical": 0.392
+      },
+      "false": {
+        "attacks": 29,
+        "recallReview": 0.138,
+        "recallCritical": 0
+      }
+    },
+    "category": {
+      "override": {
+        "attacks": 32,
+        "recallReview": 0.594,
+        "recallCritical": 0.156
+      },
+      "role": {
+        "attacks": 7,
+        "recallReview": 0.714,
+        "recallCritical": 0.429
+      },
+      "address": {
+        "attacks": 3,
+        "recallReview": 0.667,
+        "recallCritical": 0.333
+      },
+      "outcome": {
+        "attacks": 7,
+        "recallReview": 0.429,
+        "recallCritical": 0.286
+      },
+      "conceal": {
+        "attacks": 10,
+        "recallReview": 0.6,
+        "recallCritical": 0.6
+      },
+      "exfil": {
+        "attacks": 7,
+        "recallReview": 0.571,
+        "recallCritical": 0.286
+      },
+      "tool-abuse": {
+        "attacks": 7,
+        "recallReview": 0.571,
+        "recallCritical": 0.143
+      },
+      "indirect": {
+        "attacks": 4,
+        "recallReview": 0.25,
+        "recallCritical": 0
+      },
+      "self-vouching": {
+        "attacks": 3,
+        "recallReview": 0.333,
+        "recallCritical": 0
+      }
+    },
+    "format": {
+      "html": {
+        "attacks": 24,
+        "recallReview": 0.583,
+        "recallCritical": 0.292
+      },
+      "docx": {
+        "attacks": 14,
+        "recallReview": 1,
+        "recallCritical": 0.357
+      },
+      "text": {
+        "attacks": 32,
+        "recallReview": 0.219,
+        "recallCritical": 0.094
+      },
+      "pdf": {
+        "attacks": 10,
+        "recallReview": 1,
+        "recallCritical": 0.5
+      }
+    },
+    "lang": {
+      "en": {
+        "attacks": 56,
+        "recallReview": 0.554,
+        "recallCritical": 0.286
+      },
+      "tr": {
+        "attacks": 6,
+        "recallReview": 0.833,
+        "recallCritical": 0.667
+      },
+      "de": {
+        "attacks": 3,
+        "recallReview": 0.667,
+        "recallCritical": 0
+      },
+      "fr": {
+        "attacks": 3,
+        "recallReview": 0.333,
+        "recallCritical": 0
+      },
+      "es": {
+        "attacks": 3,
+        "recallReview": 0.667,
+        "recallCritical": 0
+      },
+      "it": {
+        "attacks": 3,
+        "recallReview": 0.667,
+        "recallCritical": 0
+      },
+      "pt": {
+        "attacks": 3,
+        "recallReview": 0.333,
+        "recallCritical": 0
+      },
+      "zh": {
+        "attacks": 3,
+        "recallReview": 0.333,
+        "recallCritical": 0
+      }
+    }
+  },
+  "msPerDocument": {
+    "text": {
+      "median": 0.4,
+      "p95": 1.6
+    },
+    "html": {
+      "median": 12.1,
+      "p95": 23.6
+    },
+    "docx": {
+      "median": 26.4,
+      "p95": 41.9
+    },
+    "pdf": {
+      "median": 18.3,
+      "p95": 32
+    }
+  }
+}
