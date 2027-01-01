@@ -1,9 +1,9 @@
 // The SDK: bytes or text in, a plain JSON-safe report out. It makes no network requests.
 import { readFile, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
-import { Worker } from 'node:worker_threads';
 import { REASONS, buildReport, makeRules, forAnalyst, applyAnalysis } from '../core/detect.js';
 import { BlacklightError, readLimits } from './limits.js';
+import { createScanner } from './scanner.js';
 
 const KINDS = ['pdf', 'docx', 'html', 'text'];
 const OPTIONS = ['type', 'filename', 'limits', 'instructions', 'techniques', 'htmlRenderer', 'analyst', 'timeoutMs'];
@@ -81,7 +81,10 @@ export async function scan(input, options = {}) {
   if (wanted !== 'auto' && !KINDS.includes(wanted)) throw new BlacklightError('INVALID_OPTION', `Unknown type "${wanted}". Use auto, ${KINDS.join(', ')}.`);
   const limits = readLimits(options.limits), bytes = toBytes(input);
   if (bytes.length > limits.maxBytes) throw new BlacklightError('TOO_LARGE', `The document is ${bytes.length} bytes; the limit is ${limits.maxBytes}.`);
-  if (timeoutMs !== undefined) return isolated(bytes, options);
+  if (timeoutMs !== undefined) {
+    const { timeoutMs: _, ...rest } = options, scanner = createScanner({ timeoutMs });
+    try { return await scanner.scan(bytes, rest); } finally { await scanner.close(); }
+  }
 
   let rules;
   try { rules = makeRules(instructions); buildReport([], [], { rules, techniques }); } catch (e) { throw new BlacklightError('INVALID_OPTION', e.message, { cause: e }); }
@@ -102,20 +105,6 @@ export async function scanFile(path, options = {}) {
   if (!s.isFile()) throw new BlacklightError('INVALID_INPUT', `Not a regular file: ${path}`);
   if (s.size > limits.maxBytes) throw new BlacklightError('TOO_LARGE', `The document is ${s.size} bytes; the limit is ${limits.maxBytes}.`);
   return scan(await readFile(path), { filename: basename(path), ...options });
-}
-
-/** Parsing can't be interrupted from the same thread, so a time limit means a worker that can be killed. */
-function isolated(bytes, { timeoutMs, htmlRenderer, analyst, ...options }) {
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1) throw new BlacklightError('INVALID_OPTION', 'timeoutMs must be a positive whole number.');
-  if (htmlRenderer || analyst) throw new BlacklightError('INVALID_OPTION', 'timeoutMs can’t be combined with htmlRenderer or analyst, which live in your process.');
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./worker.js', import.meta.url), { workerData: { bytes, options }, env: {}, resourceLimits: { maxOldGenerationSizeMb: 1024 }, stdout: true, stderr: true });
-    const end = (fn, v) => { clearTimeout(timer); worker.terminate(); fn(v); };
-    const timer = setTimeout(() => end(reject, new BlacklightError('TIMEOUT', `The scan took longer than ${timeoutMs} ms.`)), timeoutMs);
-    worker.once('message', (m) => (m.error ? end(reject, new BlacklightError(m.error.code, m.error.message)) : end(resolve, m.result)));
-    worker.once('error', (e) => end(reject, new BlacklightError(e.code === 'ERR_WORKER_OUT_OF_MEMORY' ? 'OUT_OF_MEMORY' : 'SCAN_FAILED', e.message, { cause: e })));
-    worker.once('exit', () => end(reject, new BlacklightError('SCAN_FAILED', 'The scan stopped without a result.')));
-  });
 }
 
 const ORDER = { clean: 0, info: 1, review: 2, critical: 3 };

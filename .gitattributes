@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.pdf binary
+*.docx binary
+*.webp binary
+*.bcmap binary
+*.pfb binary
+*.icc binary
+*.wasm binary

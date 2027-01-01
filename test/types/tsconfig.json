@@ -1,0 +1,1 @@
+{ "compilerOptions": { "module": "nodenext", "moduleResolution": "nodenext", "target": "es2023", "strict": true, "noEmit": true, "skipLibCheck": false, "types": ["node"] }, "files": ["usage.ts"] }

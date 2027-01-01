@@ -1,32 +1,84 @@
 {
   "name": "@asilgumus/blacklight",
-  "version": "1.0.0",
-  "private": true,
+  "version": "1.1.0",
+  "description": "Open-source security layer for detecting indirect prompt injection in documents and LLM input pipelines.",
+  "keywords": [
+    "prompt-injection",
+    "llm-security",
+    "ai-security",
+    "rag",
+    "pdf",
+    "docx",
+    "guardrails",
+    "cli"
+  ],
+  "license": "MIT",
+  "author": "asilgumus",
+  "homepage": "https://blacklight-roan.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/asilgumus/blacklight.git"
+  },
+  "bugs": "https://github.com/asilgumus/blacklight/issues",
   "type": "module",
-  "description": "Finds instructions hidden in documents to trick AI.",
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "bin": {
+    "blacklight": "src/cli.js"
+  },
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./langchain": {
+      "types": "./types/langchain.d.ts",
+      "default": "./src/integrations/langchain.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "types",
+    "CHANGELOG.md",
+    "SECURITY.md"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "start": "node server.js",
     "test": "node --test \"test/*.test.mjs\"",
+    "typecheck": "tsc -p test/types",
+    "check": "npm run sync -- --check && npm run typecheck && npm test",
+    "bench": "node bench/run.mjs",
+    "sync": "node scripts/sync-web.mjs",
     "samples": "python3 src-samples/build.py",
     "vendor": "node src-samples/vendor.mjs",
-    "sync": "node scripts/sync-web.mjs"
+    "prepublishOnly": "npm run check"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "fflate": "^0.8.4",
+    "jsdom": "^31.3.0",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "peerDependencies": {
+    "@langchain/core": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@langchain/core": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@fontsource-variable/hanken-grotesk": "^5.3.1",
     "@langchain/core": "^1.5.7",
     "@langchain/textsplitters": "^1.0.2",
-    "@llamaindex/core": "^0.6.22",
     "@types/node": "^22.20.8",
-    "fflate": "^0.8.4",
-    "pdfjs-dist": "^6.5.438",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2"
-  },
-  "dependencies": {
-    "@napi-rs/canvas": "^1.2.1",
-    "jsdom": "^31.3.0"
   }
 }
