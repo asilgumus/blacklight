@@ -56,3 +56,11 @@ export function docxToHtml(bytes, { unzipSync, strFromU8, DOMParser }) {
   for (const f of ['word/comments.xml', 'word/footnotes.xml', 'word/endnotes.xml']) for (const c of kids(xml(f)?.documentElement)) if (c.textContent.trim()) extras.push({ text: c.textContent, reason: 'annotation' });
   return { html, extras };
 }
+
+/** The PNG and JPEG pictures in the file. */
+export function docxImages(bytes, { unzipSync }) {
+  let size = 0;
+  const files = unzipSync(bytes, { filter: (f) => /^word\/media\/.+\.(png|jpe?g)$/i.test(f.name) && (size += f.originalSize) < 100e6 });
+  if (size >= 100e6) throw { userMessage: 'The pictures in this Word document unpack to more than 100 MB.' };
+  return Object.values(files);
+}

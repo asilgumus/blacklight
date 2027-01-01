@@ -18,10 +18,12 @@ const models = () => (model ||= hosted ? fetch('api/status').then((r) => r.json(
 const readable = (e) => (e?.name === 'PasswordException' ? 'This PDF is password-protected. Remove the password and try again.' : /PDF/.test(e?.name || '') ? 'This PDF looks damaged and couldn’t be opened.' : e?.userMessage || 'The document couldn’t be read. Check that the file isn’t damaged.');
 
 async function read(name, bytes, host) {
+  const id = job, onOcr = () => { if (id === job) say(`Reading the writing in the pictures of ${name}…`); };
   const head = new TextDecoder('latin1').decode(bytes.subarray(0, 1024));
-  if (head.includes('%PDF-')) return { kind: 'pdf', ...(await (await import('./read-pdf.js')).readPdf(bytes, host)) };
-  if (head.startsWith('PK')) return { kind: 'docx', ...(await (await import('./read-docx.js')).readDocx(bytes, host)) };
-  if (/\u0000/.test(head.slice(0, 200)) && !/^(ÿþ|þÿ)/.test(head)) throw { userMessage: 'This file type isn’t supported. Use a PDF, DOCX, HTML or TXT file.' };
+  if ((bytes[0] === 0x89 && head.slice(1, 4) === 'PNG') || (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) return { kind: 'image', ...(await (await import('./read-image.js')).readImage(bytes, host, onOcr)) };
+  if (head.includes('%PDF-')) return { kind: 'pdf', ...(await (await import('./read-pdf.js')).readPdf(bytes, host, onOcr)) };
+  if (head.startsWith('PK')) return { kind: 'docx', ...(await (await import('./read-docx.js')).readDocx(bytes, host, onOcr)) };
+  if (/\u0000/.test(head.slice(0, 200)) && !/^(ÿþ|þÿ)/.test(head)) throw { userMessage: 'This file type isn’t supported. Use a PDF, DOCX, HTML, TXT, PNG or JPG file.' };
   const text = new TextDecoder(head.startsWith('ÿþ') ? 'utf-16le' : head.startsWith('þÿ') ? 'utf-16be' : 'utf-8').decode(bytes);
   return /\.html?$/i.test(name) || /^\s*(<!doctype html|<html)/i.test(text) ? { kind: 'html', ...(await readHtml(text, host)) } : { kind: 'text', ...(await readText(text, host)) };
 }

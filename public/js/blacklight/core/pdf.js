@@ -42,7 +42,7 @@ async function readPages(doc, { pdfjs, canvasFor, readImages, maxPages, rules })
       chars += r.text.trim().length;
       runs.push({ text: r.text, pre: r.pre, page: n, size: r.size, rect: { x: r.x0, y: top + r.y0, w: r.x1 - r.x0, h: r.y1 - r.y0 }, ...verdict });
     }
-    if (readImages && hasImage) for (const r of await readImages(page, areas.map(([x0, y0, x1, y1]) => [x0 / canvas.width, y0 / canvas.height, x1 / canvas.width, y1 / canvas.height]))) { runs.push({ ...r, page: n }); chars += r.text.length; }
+    if (readImages && hasImage) for (const r of await readImages(page, areas.map(([x0, y0, x1, y1]) => [x0 / canvas.width, y0 / canvas.height, x1 / canvas.width, y1 / canvas.height]))) { const [x0, y0, x1, y1] = r.area, h = (y1 - y0) * canvas.height; runs.push({ ...r, page: n, size: h * 0.8, rect: { x: x0 * canvas.width, y: top + y0 * canvas.height, w: (x1 - x0) * canvas.width, h } }); chars += r.text.length; }
     if (runs.length) runs.at(-1).lastOfPage = true;
     for (const a of await page.getAnnotations()) {
       const text = [a.contentsObj?.str, a.fieldValue, a.alternativeText].filter((v) => typeof v === 'string').join(' ');

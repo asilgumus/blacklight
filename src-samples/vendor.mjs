@@ -9,3 +9,7 @@ for (const d of ['cmaps', 'standard_fonts', 'wasm', 'iccs', 'LICENSE']) cp('pdfj
 cp('fflate/esm/browser.js', 'fflate.js'); cp('fflate/LICENSE', 'fflate-LICENSE');
 for (const s of ['latin', 'latin-ext']) cp(`@fontsource-variable/hanken-grotesk/files/hanken-grotesk-${s}-wght-normal.woff2`, `hanken-${s}.woff2`);
 cp('@fontsource-variable/hanken-grotesk/LICENSE', 'hanken-LICENSE');
+// OCR: one build of the engine (every current browser has SIMD) and two languages.
+for (const f of ['tesseract.esm.min.js', 'worker.min.js', 'worker.min.js.LICENSE.txt']) cp('tesseract.js/dist/' + f, 'tesseract/' + f);
+cp('tesseract.js/LICENSE.md', 'tesseract/LICENSE.md'); cp('tesseract.js-core/tesseract-core-simd-lstm.wasm.js', 'tesseract/tesseract-core-simd-lstm.wasm.js');
+for (const l of ['eng', 'tur']) cp(`@tesseract.js-data/${l}/4.0.0_best_int/${l}.traineddata.gz`, `tesseract/${l}.traineddata.gz`);

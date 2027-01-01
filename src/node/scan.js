@@ -33,7 +33,7 @@ function detectType(bytes, filename) {
 async function read(bytes, type, { limits, rules, htmlRenderer, ocr }) {
   if (type === 'image') {
     if (!ocr) throw new BlacklightError('UNSUPPORTED_TYPE', 'This is a picture. Turn on OCR to read the writing in it.');
-    return { runs: await ocr.readFile(bytes), extras: [], notes: [] };
+    return { runs: (await ocr.readFile(bytes)).runs, extras: [], notes: [] };
   }
   if (type === 'pdf') return (await import('./read-pdf.js')).readPdfNode(bytes, { maxPages: limits.maxPages, rules, ocr });
   const html = async (source, options) => {
@@ -44,7 +44,7 @@ async function read(bytes, type, { limits, rules, htmlRenderer, ocr }) {
   if (type === 'docx') {
     const { openDocx, docxImages } = await import('./read-docx.js'), { html: source, extras } = openDocx(bytes);
     const r = await html(source, { width: 820, routine: false });
-    if (ocr) for (const picture of docxImages(bytes)) r.runs.push(...(await ocr.readFile(picture)));
+    if (ocr) for (const picture of docxImages(bytes)) r.runs.push(...(await ocr.readFile(picture)).runs);
     return { ...r, extras: [...r.extras, ...extras], unsupported: [...(ocr ? [] : ['text inside images']), 'text under shapes and tracked deletions in Word files'] };
   }
   if (bytes.length > limits.maxTextBytes) throw new BlacklightError('TOO_LARGE', `Text and HTML are limited to ${limits.maxTextBytes} bytes.`);
@@ -95,7 +95,7 @@ export async function scan(input, options = {}) {
   let rules;
   try { rules = makeRules(instructions); buildReport([], [], { rules, techniques }); } catch (e) { throw new BlacklightError('INVALID_OPTION', e.message, { cause: e }); }
   const type = wanted === 'auto' ? detectType(bytes, filename) : wanted, size = bytes.length;
-  const ocr = options.ocr ? (await import('./ocr.js')).createOcr(options.ocr, limits) : null;
+  const ocr = options.ocr ? await (await import('./ocr.js')).createOcr(options.ocr, limits) : null;
   let doc;
   try { doc = await read(bytes, type, { limits, rules, htmlRenderer, ocr }); } finally { await ocr?.close(); }
   if (ocr?.skipped) { doc.partial = true; doc.notes.push(`This document has more than ${limits.maxImages} pictures. ${ocr.skipped} were not read.`); }
