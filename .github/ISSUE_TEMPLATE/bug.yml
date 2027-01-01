@@ -1,0 +1,16 @@
+name: Bug
+description: Something crashes or doesn't work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes: { label: Steps, description: A command or a few lines of code }
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes: { label: "What happened, and what did you expect?" }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: "Version, Node version and system" }
+    validations: { required: true }
