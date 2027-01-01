@@ -11,7 +11,7 @@ Blacklight compares what a person sees in a document with what a model would rea
 - Returns findings with severity, technique and reason, as JSON
 - Checks PDF text against rendered pixels, in Node as well as in the browser
 
-It lowers risk; it does not stop every prompt injection. Read the [benchmark](docs/BENCHMARK.md) and the [threat model](docs/THREAT_MODEL.md) before you rely on it.
+It lowers risk; it does not stop every prompt injection. Read the [threat model](docs/THREAT_MODEL.md) before you rely on it.
 
 ## Quickstart
 
@@ -78,7 +78,7 @@ In Node, HTML and Word files are checked from their resolved styles, without a l
 
 ## Benchmark
 
-`npm run bench -- test` measures precision, recall, F1, false positive rate and analysis time on documents built for this project. Results and method: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+`npm run bench -- test` measures precision, recall, F1, false positive rate and analysis time on documents built for this project. How it works: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
 ## How it works
 

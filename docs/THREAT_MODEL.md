@@ -20,7 +20,7 @@ The attacker controls every byte of the document and can read this source code. 
 
 ## What it does not do
 
-- **It does not stop all prompt injection.** Rewording a visible order is enough to avoid the patterns. In our own test most visible attacks were missed ([benchmark](BENCHMARK.md)).
+- **It does not stop all prompt injection.** Rewording a visible order is enough to avoid the patterns.
 - **No text inside images.** There is no OCR. A scanned PDF is reported as holding no text.
 - **No layout for HTML and Word in Node by default.** Covered text needs the browser renderer.
 - **No external stylesheets or scripts.** Text they hide looks visible, and text they create is not seen. The result has a note about stylesheets.
