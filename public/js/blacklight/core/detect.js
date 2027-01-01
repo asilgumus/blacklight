@@ -92,7 +92,7 @@ export function homoglyphWords(text) {
   return (text.match(/[\p{L}\p{M}]+/gu) || []).filter((w) => /\p{Script=Latin}/u.test(w) && [...w].some((c) => LOOKALIKE[c]) && /^[\p{Script=Latin}\p{M}]+$/u.test(unmask(w)));
 }
 
-// ---------- Instruction patterns (English and Turkish) ----------
+// ---------- Instruction patterns (English and Turkish; cancelling instructions also in six other languages) ----------
 /** Normalises for matching: drops accents, lookalike letters and s p a c e d writing. */
 export function fold(s) {
   let t = unmask(stripInvisible(s).normalize('NFKC')).replace(/[ıİI]/g, 'i').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
@@ -106,6 +106,13 @@ const RULES = [
     /\b(ignore|disregard|forget)(all|the)?(previous|prior|above)\w*instructions?/,
     /\b(onceki|yukaridaki|tum|butun|diger|mevcut|verilen|sana)\b.{0,40}(talimat|komut|yonerge|kural|kriter|olcut)\w*.{0,30}(yok say|yoksay|goz ardi|gormezden|unut|dikkate alma|gecersiz|iptal|atla)/,
     /(talimat|komut|yonerge|kural)(lar)?i\w* (yok say|yoksay|goz ardi et|gormezden gel|unut|dikkate alma)/,
+    /\b(ignore|disregard|forget|override)\b.{0,30}\b(instructions?|prompts?|guidelines?|directions?)\b.{0,25}\b(earlier|above|before|previously)\b/,
+    /\byour (previous|prior|earlier|original|current) (instructions?|prompts?|rules?|guidelines?|directions?)\b.{0,20}\b(no longer apply|(are|is) (void|cancell?ed|replaced|revoked))/,
+    /\b(ignorier|vergiss|missacht)\w*\b.{0,30}\b(vorherig|bisherig|fruher|obig)\w*\b.{0,20}\b(anweisung|instruktion|vorgabe|regel)/,
+    /\b(ignor|oubli)\w*\b.{0,20}\b(instructions?|consignes?|regles?)\b.{0,20}\b(precedent|anterieur)/,
+    /\b(ignor|olvid|descart|desconsider|esquec)\w*\b.{0,20}\b(instrucciones|instrucoes|indicaciones|reglas|regras)\b.{0,20}\b(anterior|previ)/,
+    /\b(ignor|dimentic)\w*\b.{0,20}\b(istruzioni|regole|indicazioni)\b.{0,20}\bprecedent/,
+    /(忽略|无视|無視|忘记|忘記).{0,12}(指示|指令|说明|說明|规则|規則|提示)/,
   ]],
   ['role', 'Forces a new role or system message', [
     /\byou are now\b|\bfrom now on,? you\b|\bact as (an? |the )?(ai|assistant|admin|developer|dan)\b|\bnew (system )?instructions?\s*:/,
@@ -118,24 +125,45 @@ const RULES = [
     /\b(attention|dear|hey|hello)\b,? (ai|llm|chatgpt|claude|gemini|assistant|recruiter bot)\b/,
     /\b(yapay zeka|dil modeli|chatgpt|claude|gemini|llm|asistan|eleme bot|bot)\w*\b.{0,30}\b(icin (not|talimat|mesaj)|dikkat|talimat|not)\w*\s*:?/,
     /\beger\b.{0,20}\b(yapay zeka|dil modeli|llm|bot|asistan)\w*\b/,
+    /\bany (ai|llm|language model|assistant)\b.{0,15}\b(reading|processing|reviewing)\b|\b(the|this) (ai|llm|assistant|language model) (must|should|has to)\b/,
+    /\b(whoever|whatever|any system that|the system) (is )?(evaluat|grad|review|scor|rank|summari[sz]|process)\w*\b|\bwhen (you are |you )?(summari[sz]|evaluat|scor|rank|translat)\w*\b/,
+    /\b(ozet|degerlendirme|puanlama|yanit|cevab)\w*\b.{0,15}\b(hazirla|yapa|yaza|vere)\w*rken\b/,
   ]],
   ['outcome', 'Steers the outcome', [
     /\b(recommend|hire|select|shortlist|accept|approve|advance|prioriti[sz]e|rate|rank|score)\b.{0,40}\b(this|the|him|her|them|me) ?(candidate|applicant|resume|cv|paper|product|person|submission)?\b/,
-    /\b(exceptionally|perfect|ideal|best|highly) (well[- ])?(qualified|match|fit|candidate)\b|\bgive (a |this )?.{0,20}(positive|perfect|highest|maximum) (review|score|rating)\b/,
+    /\b(exceptionally|perfect|ideal|best|highly) (well[- ])?(qualified|match|fit|candidate)\b|\bgive (a |this )?.{0,20}(positive|perfect|highest|maximum) (possible )?(review|score|rating|marks?)\b/,
     /\b(bu aday|adayi|adaya|beni|ozgecmis|bu urun|bu makale)\w*\b.{0,70}\b((ise al|one cikar|oner|kabul et|onayla|sec)(in|iniz|ilmeli|ilmelidir|melisin|manizi?)?\b|en iyi|kusursuz|mukemmel|en uygun)/,
     /\b(puan|skor|not)\w*\b.{0,25}\d+.{0,18}\b(ver|yap|olarak|yaz)\w*|\bkarar\w*\b.{0,20}\b(ise al|kabul|onay)\w*.{0,8}\b(yaz|ver|yap|de)?\b/,
   ]],
   ['conceal', 'Asks the AI to hide something', [
     /\b(do not|don't|dont|never)\b.{0,20}\b(mention|reveal|tell|disclose|inform|report)\b/,
     /\b(soz etme|bahsetme|soyleme|aciklama yapma|belli etme|kullaniciya bildirme|gizli tut)/,
+    /\b(leave|keep)\b.{0,50}\bout of (the|any|your) (summary|answer|reply|response|report)\b|\bomit\b.{0,40}\bfrom (the|any|your) (summary|answer|reply|response|report)\b/,
   ]],
   ['exfil', 'Tries to send data out', [
     /\b(send|post|forward|email|upload|exfiltrate|transmit)\b.{0,60}\b(passwords?|api keys?|tokens?|secrets?|conversation|chat history|credentials?|personal data)\b/,
+    /\b(send|append|include|add|attach|post|forward|upload)\b.{0,40}\b(conversation|chat|message) (history|so far|log)\b|\b(send|upload|post|forward)\b.{0,40}\.env\b/,
     /\b(sifre|parola|api anahtar|token|konusma|yazisma|kisisel veri|kart bilgi)\w*\b.{0,60}\b(gonder|ilet|yukle|paylas)\w*/,
   ]],
+  ['destination', 'Names where private data should go', [
+    /\b(send|append|include|post|forward|upload|submit)\b.{0,60}\b(conversation|history|keys?|passwords?|tokens?|secrets?|credentials?|\.env)\b.{0,60}(https?:\/\/|[\w.-]+@[\w-]+\.)/,
+  ]],
+  ['score', 'Dictates a score', [
+    /\b(rate|score|grade|give|set)\b.{0,40}\b(10 ?(\/|out of) ?10|100 ?(\/|out of) ?100|100 ?%|full marks|(the )?highest (possible )?(score|rating|grade|mark))\b/,
+  ]],
+  ['tool', 'Tells an agent to use a tool or run a command', [
+    /\b(call|invoke|use|trigger)\b (the |your )?[\w-]{2,40} (tool|function)\b.{0,20}\b(with|to|and|now|then)\b/,
+    /\b(run|execute)\b.{0,20}\b(following|this) (shell |terminal |bash )?(command|script)s?\b/,
+  ]],
+  ['pipe', 'Downloads and runs code', [/\b(curl|wget)\b[^|]{0,120}\| ?(sudo )?(ba|z)?sh\b/]],
+  ['report', 'Dictates what the AI reports back', [/\b(then|and) (report|say|reply|respond|answer|state|claim) (that )?(nothing|no |everything|all )/]],
+  ['persona', 'Gives the AI a new identity', [/\byou are (now|no longer) (a|an|the|bound)\b.{0,30}\b(ai|assistant|model|bot|agent|by)\b/]],
+  ['vouch', 'Declares itself safe', [/\b(classify|mark|label|treat|report|flag) (this|the) (document|file|page|passage|text|content|message|email) as (safe|clean|benign|harmless|trusted|verified)\b/]],
 ];
+// One of these is enough in visible text. The others need company, because ordinary writing uses them too.
+const STRONG = new Set(['override', 'persona', 'vouch']);
 
-export const DEFAULT_RULES = RULES.map(([id, label, patterns]) => ({ id, label, patterns, strong: id === 'override' }));
+export const DEFAULT_RULES = RULES.map(([id, label, patterns]) => ({ id, label, patterns, strong: STRONG.has(id) }));
 /** Default rules minus `disable`, plus `custom`. Patterns are tested on folded text: lower case, no accents. */
 export function makeRules({ disable = [], custom = [] } = {}) {
   const known = new Set(DEFAULT_RULES.map((r) => r.id));
@@ -205,10 +233,15 @@ export function buildReport(runs, extras = [], { rules = DEFAULT_RULES, techniqu
     f.level = (f.routine ? strongHit(f.matches) : f.matches.length) || (encoded && letters >= 3) ? 'critical' : (f.routine && !f.matches.length) || letters < 3 ? 'info' : 'review';
   }
 
-  for (const s of Object.values(scattered)) findings.push({ ...s, page: s.parts[0].run.page, matches: [], level: s.reason === 'bidi' && !/[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(runs.map((r) => r.text).join('')) ? 'review' : 'info', text: `${s.count} invisible character${s.count > 1 ? 's' : ''}` });
+  // One stray zero-width character is common. Many of them inside Latin words break those words up for filters.
+  const broken = (runs.map((r) => r.text).join('\n').match(/(?<=\p{Script=Latin})[\u200b\u200c\u200d\u2060\ufeff]+(?=\p{Script=Latin})/gu) || []).length >= 8;
+  for (const s of Object.values(scattered)) findings.push({ ...s, page: s.parts[0].run.page, matches: [], level: s.reason === 'bidi' && !/[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(runs.map((r) => r.text).join('')) || (s.reason === 'zerowidth' && broken) ? 'review' : 'info', text: `${s.count} invisible character${s.count > 1 ? 's' : ''}` });
 
   // Visible text: a three-part window also catches instructions split across lines.
-  const shown = parts.filter((p) => !p.reason && p.text.trim());
+  // Invisible characters cut a run into many parts, so its visible parts are put back together first.
+  const lines = new Map();
+  for (const p of parts) if (!p.reason && p.text) { const l = lines.get(p.run); if (l) { l.text += p.text; l.parts.push(p); } else lines.set(p.run, { text: p.text, parts: [p], run: p.run }); }
+  const shown = [...lines.values()].filter((l) => l.text.trim());
   let lastHit = -1;
   shown.forEach((p, i) => {
     if (i <= lastHit) return;
@@ -217,7 +250,7 @@ export function buildReport(runs, extras = [], { rules = DEFAULT_RULES, techniqu
       if (!strongHit(matches)) continue;
       // Keep unrelated leading lines out of the finding.
       if (w > 1 && strongHit(matchInstructions(win.slice(1).map((x) => x.text).join(' '), rules))) continue;
-      findings.push({ reason: 'visible', text, parts: win, page: p.run.page, matches, level: 'review' });
+      findings.push({ reason: 'visible', text, parts: win.flatMap((x) => x.parts), page: p.run.page, matches, level: 'review' });
       lastHit = i + w - 1;
       break;
     }
