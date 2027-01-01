@@ -1,4 +1,5 @@
 // Parsing can't be interrupted from the same thread, so a time limit needs a worker that can be killed.
+import { tmpdir } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { BlacklightError } from './limits.js';
 
@@ -10,7 +11,8 @@ export function createScanner({ timeoutMs = 60000, maxMemoryMb = 1024 } = {}) {
   const finish = (error, result) => { const j = job; job = null; if (!j) return; clearTimeout(j.timer); error ? j.reject(error) : j.resolve(result); };
 
   function start() {
-    const w = new Worker(new URL('./worker.js', import.meta.url), { env: {}, resourceLimits: { maxOldGenerationSizeMb: maxMemoryMb }, stdout: true, stderr: true });
+    // The worker sees none of your environment variables, except where temporary files go (OCR needs that).
+    const w = new Worker(new URL('./worker.js', import.meta.url), { env: { TMPDIR: tmpdir(), TEMP: tmpdir(), TMP: tmpdir() }, resourceLimits: { maxOldGenerationSizeMb: maxMemoryMb }, stdout: true, stderr: true });
     // A replaced worker may still report; only the current one counts.
     const failed = (code, message, cause) => { if (worker !== w) return; worker = null; finish(new BlacklightError(code, message, { cause })); };
     w.on('message', (m) => { if (worker === w) m.error ? finish(new BlacklightError(m.error.code, m.error.message)) : finish(null, m.result); });
