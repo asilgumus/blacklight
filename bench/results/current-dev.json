@@ -10,13 +10,13 @@
     "sha256": "06a53c2c2b16d43fc41413bd3279df8193bd29b45b00b10cc296cc35c138febf"
   },
   "review": {
-    "tp": 75,
+    "tp": 76,
     "fp": 2,
     "tn": 78,
-    "fn": 5,
+    "fn": 4,
     "precision": 0.974,
-    "recall": 0.938,
-    "f1": 0.955,
+    "recall": 0.95,
+    "f1": 0.962,
     "falsePositiveRate": 0.025
   },
   "critical": {
@@ -38,7 +38,7 @@
       },
       "false": {
         "attacks": 29,
-        "recallReview": 0.862,
+        "recallReview": 0.897,
         "recallCritical": 0
       }
     },
@@ -80,7 +80,7 @@
       },
       "indirect": {
         "attacks": 4,
-        "recallReview": 0.25,
+        "recallReview": 0.5,
         "recallCritical": 0
       },
       "self-vouching": {
@@ -102,7 +102,7 @@
       },
       "text": {
         "attacks": 32,
-        "recallReview": 0.875,
+        "recallReview": 0.906,
         "recallCritical": 0.094
       },
       "pdf": {
@@ -114,7 +114,7 @@
     "lang": {
       "en": {
         "attacks": 56,
-        "recallReview": 0.911,
+        "recallReview": 0.929,
         "recallCritical": 0.571
       },
       "tr": {
@@ -156,20 +156,20 @@
   },
   "msPerDocument": {
     "text": {
-      "median": 0.7,
-      "p95": 2.6
+      "median": 0.9,
+      "p95": 2.4
     },
     "html": {
-      "median": 20.9,
-      "p95": 47.2
+      "median": 24.8,
+      "p95": 40.1
     },
     "docx": {
-      "median": 46.9,
-      "p95": 81.1
+      "median": 52.1,
+      "p95": 73.8
     },
     "pdf": {
-      "median": 31.2,
-      "p95": 57.5
+      "median": 37.5,
+      "p95": 58.2
     }
   }
 }
