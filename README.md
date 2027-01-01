@@ -11,7 +11,7 @@ Blacklight compares what a person sees in a document with what a model would rea
 - Returns findings with severity, technique and reason, as JSON
 - Checks PDF text against rendered pixels, in Node as well as in the browser
 
-It lowers risk; it does not stop every prompt injection. Read the [benchmark](#how-well-it-works) and the [threat model](docs/THREAT_MODEL.md) before you rely on it.
+It lowers risk; it does not stop every prompt injection. Read the [benchmark](docs/BENCHMARK.md) and the [threat model](docs/THREAT_MODEL.md) before you rely on it.
 
 ## Quickstart
 
@@ -76,18 +76,9 @@ We gave the résumé to the same small model (`qwen3:4b`) twice, without and wit
 
 In Node, HTML and Word files are checked from their resolved styles, without a layout engine. Text covered by another element is found only with the optional [browser renderer](docs/API.md#real-rendering-for-html), or on the website. Each result lists what was not checked in `unsupported`.
 
-## How well it works
+## Benchmark
 
-160 documents built for this project, half of them attacks, in a test split that was written and frozen before the rules were changed:
-
-| Test split | Precision | Recall | F1 | False positive rate |
-|---|---|---|---|---|
-| `review` or higher | 91.1% | 63.8% | 0.75 | 6.3% |
-| `critical` only | 100.0% | 23.8% | 0.38 | 0.0% |
-
-**Hidden attacks are found far more often than visible ones:** 82.4% against 31.0% at `review`. Hiding can be measured; the wording of an order can always be changed. The rules score 95.0% recall on the development split they were tuned on, so expect them to miss wording they haven't seen.
-
-The same people wrote the rules and the data, so this is not an independent evaluation. Method, baseline, timings and every caveat: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+`npm run bench -- test` measures precision, recall, F1, false positive rate and analysis time on documents built for this project. Results and method: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
 ## How it works
 
