@@ -66,10 +66,18 @@
     "pdfjs-dist": "^6.5.438"
   },
   "peerDependencies": {
-    "@langchain/core": "^1.0.0"
+    "@langchain/core": "^1.0.0",
+    "tesseract.js": "^7.0.0",
+    "@tesseract.js-data/eng": "^1.0.0"
   },
   "peerDependenciesMeta": {
     "@langchain/core": {
+      "optional": true
+    },
+    "tesseract.js": {
+      "optional": true
+    },
+    "@tesseract.js-data/eng": {
       "optional": true
     }
   },
@@ -77,8 +85,11 @@
     "@fontsource-variable/hanken-grotesk": "^5.3.1",
     "@langchain/core": "^1.5.7",
     "@langchain/textsplitters": "^1.0.2",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/tur": "^1.0.0",
     "@types/node": "^22.20.8",
     "playwright-core": "^1.66.1",
+    "tesseract.js": "^7.0.0",
     "typescript": "^7.1.2"
   }
 }

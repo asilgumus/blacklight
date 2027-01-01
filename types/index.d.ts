@@ -1,9 +1,9 @@
-export type DocumentType = 'pdf' | 'docx' | 'html' | 'text';
+export type DocumentType = 'pdf' | 'docx' | 'html' | 'text' | 'image';
 export type Severity = 'info' | 'review' | 'critical';
 export type Verdict = 'clean' | 'review' | 'critical';
 export type Technique =
   | 'camouflage' | 'tiny' | 'invisible' | 'transparent' | 'covered' | 'offpage' | 'removed' | 'clipped' | 'vanish'
-  | 'tags' | 'varbytes' | 'zwbits' | 'zerowidth' | 'bidi' | 'homoglyph' | 'comment' | 'attribute' | 'metadata' | 'annotation' | 'visible';
+  | 'tags' | 'varbytes' | 'zwbits' | 'zerowidth' | 'bidi' | 'homoglyph' | 'comment' | 'attribute' | 'metadata' | 'annotation' | 'faint' | 'visible';
 export type InstructionRule =
   | 'override' | 'role' | 'address' | 'outcome' | 'conceal' | 'exfil' | 'destination' | 'score' | 'tool' | 'pipe' | 'report' | 'persona' | 'vouch';
 
@@ -15,7 +15,7 @@ export interface CustomRule {
   /** One match is enough to flag visible text. Default: false. */
   strong?: boolean;
 }
-export interface Limits { maxBytes: number; maxPages: number; maxTextBytes: number }
+export interface Limits { maxBytes: number; maxPages: number; maxImages: number; maxImagePixels: number; maxTextBytes: number }
 
 export interface HtmlReadResult {
   runs: { text: string; pre?: string; reason?: string; routine?: boolean; size?: number }[];
@@ -31,6 +31,8 @@ export interface WorkerScanOptions {
   type?: 'auto' | DocumentType;
   filename?: string;
   limits?: Partial<Limits>;
+  /** Reads the writing in pictures with Tesseract.js. Needs tesseract.js and @tesseract.js-data/<language>. Default: off; true means English. */
+  ocr?: boolean | { languages?: string[] };
   instructions?: { disable?: InstructionRule[]; custom?: CustomRule[] };
   /** Overrides a technique's severity, or switches its findings off. */
   techniques?: Partial<Record<Technique, Severity | 'off'>>;
@@ -71,7 +73,7 @@ export interface ScanResult {
   durationMs: number;
 }
 export type ErrorCode =
-  | 'INVALID_INPUT' | 'INVALID_OPTION' | 'UNSUPPORTED_TYPE' | 'TOO_LARGE' | 'PARSE_FAILED' | 'ENCRYPTED' | 'RENDERER_UNAVAILABLE'
+  | 'INVALID_INPUT' | 'INVALID_OPTION' | 'UNSUPPORTED_TYPE' | 'TOO_LARGE' | 'PARSE_FAILED' | 'ENCRYPTED' | 'RENDERER_UNAVAILABLE' | 'OCR_UNAVAILABLE'
   | 'TIMEOUT' | 'OUT_OF_MEMORY' | 'SCAN_FAILED' | 'CLOSED' | 'UNSAFE_DOCUMENT' | 'OUTPUT_EXISTS';
 export class BlacklightError extends Error { constructor(code: ErrorCode, message: string, options?: { cause?: unknown }); code: ErrorCode }
 

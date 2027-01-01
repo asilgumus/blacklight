@@ -6,6 +6,7 @@ const r: ScanResult = await scan(Buffer.from('x'), { type: 'text', techniques: {
 const first: Finding | undefined = r.findings[0];
 if (first && exceeds(r, 'critical')) console.log(first.severity, first.page);
 await scanFile('a.pdf', { timeoutMs: 1000, limits: { maxPages: 5 } });
+await scan('x', { ocr: { languages: ['eng', 'tur'] }, limits: { maxImages: 3 } });
 await scan('x', { analyst: async (p) => ({ attack: p.length > 3 }) });
 const s = createScanner({ timeoutMs: 5 }); await s.scan('x'); await s.close();
 try { await scan('x'); } catch (e) { if (e instanceof BlacklightError && e.code === 'TIMEOUT') throw e; }

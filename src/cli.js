@@ -8,7 +8,7 @@ import { BlacklightError, DEFAULT_LIMITS, createScanner } from './index.js';
 import { stripInvisible } from './core/detect.js';
 
 const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-const TYPES = new Set(['.pdf', '.docx', '.html', '.htm', '.xhtml', '.txt', '.md']), SKIP = new Set(['node_modules', '.git']);
+const PICTURES = ['.png', '.jpg', '.jpeg'], TYPES = new Set(['.pdf', '.docx', '.html', '.htm', '.xhtml', '.txt', '.md']), SKIP = new Set(['node_modules', '.git']);
 const HELP = `Blacklight ${version}: finds instructions hidden in documents for AI systems.
 
 Usage
@@ -23,7 +23,9 @@ Options
   --out <folder>          save each document's visible text as a .txt file
   --force                 let --out replace existing files
   --config <file>         JSON with "instructions", "techniques" and "limits"
-  --type <type>           auto (default), pdf, docx, html or text
+  --ocr                   also read the writing in pictures (PDF, DOCX, PNG, JPG); needs extra packages
+  --ocr-lang <codes>      OCR languages, such as eng,tur (default eng); turns --ocr on
+  --type <type>           auto (default), pdf, docx, html, text or image
   --max-bytes <n>         largest file (default ${DEFAULT_LIMITS.maxBytes})
   --max-pages <n>         PDF pages to scan (default ${DEFAULT_LIMITS.maxPages})
   --timeout <ms>          time limit per document (default 60000)
@@ -89,19 +91,21 @@ function print(r) {
 async function main() {
   let values, positionals;
   try {
-    ({ values, positionals } = parseArgs({ allowPositionals: true, options: { json: { type: 'boolean' }, 'no-text': { type: 'boolean' }, 'fail-on': { type: 'string', default: 'review' }, 'allow-partial': { type: 'boolean' }, out: { type: 'string' }, force: { type: 'boolean' }, config: { type: 'string' }, type: { type: 'string', default: 'auto' }, 'max-bytes': { type: 'string' }, 'max-pages': { type: 'string' }, timeout: { type: 'string' }, quiet: { type: 'boolean', short: 'q' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } } }));
+    ({ values, positionals } = parseArgs({ allowPositionals: true, options: { json: { type: 'boolean' }, 'no-text': { type: 'boolean' }, 'fail-on': { type: 'string', default: 'review' }, 'allow-partial': { type: 'boolean' }, out: { type: 'string' }, force: { type: 'boolean' }, config: { type: 'string' }, ocr: { type: 'boolean' }, 'ocr-lang': { type: 'string' }, type: { type: 'string', default: 'auto' }, 'max-bytes': { type: 'string' }, 'max-pages': { type: 'string' }, timeout: { type: 'string' }, quiet: { type: 'boolean', short: 'q' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } } }));
   } catch (e) { throw new Usage(e.message); }
   if (values.help) return console.log(HELP), 0;
   if (values.version) return console.log(version), 0;
   if (positionals.shift() !== 'scan' || !positionals.length) throw new Usage('Nothing to scan.');
   if (!['review', 'critical', 'never'].includes(values['fail-on'])) throw new Usage('--fail-on must be review, critical or never.');
-  if (!['auto', 'pdf', 'docx', 'html', 'text'].includes(values.type)) throw new Usage('--type must be auto, pdf, docx, html or text.');
+  if (!['auto', 'pdf', 'docx', 'html', 'text', 'image'].includes(values.type)) throw new Usage('--type must be auto, pdf, docx, html, text or image.');
+  const ocr = values['ocr-lang'] !== undefined ? { languages: values['ocr-lang'].split(',') } : values.ocr;
+  if (ocr) for (const t of PICTURES) TYPES.add(t);
 
   const config = await readConfig(values.config), limits = { ...config.limits };
   const maxBytes = whole(values['max-bytes'], '--max-bytes'), maxPages = whole(values['max-pages'], '--max-pages'), timeoutMs = whole(values.timeout, '--timeout') ?? 60000;
   if (maxBytes) limits.maxBytes = maxBytes;
   if (maxPages) limits.maxPages = maxPages;
-  const options = { type: values.type, limits, instructions: config.instructions, techniques: config.techniques };
+  const options = { type: values.type, limits, instructions: config.instructions, techniques: config.techniques, ...(ocr && { ocr }) };
   const files = await collect(positionals);
   if (!files.length) throw new Usage('No supported files found.');
 

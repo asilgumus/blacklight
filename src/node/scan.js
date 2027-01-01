@@ -5,8 +5,8 @@ import { REASONS, buildReport, makeRules, forAnalyst, applyAnalysis } from '../c
 import { BlacklightError, readLimits } from './limits.js';
 import { createScanner } from './scanner.js';
 
-const KINDS = ['pdf', 'docx', 'html', 'text'];
-const OPTIONS = ['type', 'filename', 'limits', 'instructions', 'techniques', 'htmlRenderer', 'analyst', 'timeoutMs'];
+const KINDS = ['pdf', 'docx', 'html', 'text', 'image'];
+const OPTIONS = ['type', 'filename', 'limits', 'instructions', 'techniques', 'htmlRenderer', 'analyst', 'timeoutMs', 'ocr'];
 
 function toBytes(input) {
   if (typeof input === 'string') return new TextEncoder().encode(input);
@@ -24,22 +24,28 @@ function decode(bytes) {
 /** The content decides, not the file name, so a renamed file can't dodge its reader. */
 function detectType(bytes, filename) {
   const head = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(1024, bytes.length)).toString('latin1');
+  if (/^(\x89PNG\r\n|\xff\xd8\xff)/.test(head)) return 'image';
   if (head.includes('%PDF-')) return 'pdf';
   if (head.startsWith('PK\x03\x04')) return 'docx';
   return /\.x?html?$/i.test(filename || '') || /^[\s\xef\xbb\xbf]*(<!--[\s\S]*?-->\s*)*(<!doctype html|<html)/i.test(head) ? 'html' : 'text';
 }
 
-async function read(bytes, type, { limits, rules, htmlRenderer }) {
-  if (type === 'pdf') return (await import('./read-pdf.js')).readPdfNode(bytes, { maxPages: limits.maxPages, rules });
+async function read(bytes, type, { limits, rules, htmlRenderer, ocr }) {
+  if (type === 'image') {
+    if (!ocr) throw new BlacklightError('UNSUPPORTED_TYPE', 'This is a picture. Turn on OCR to read the writing in it.');
+    return { runs: await ocr.readFile(bytes), extras: [], notes: [] };
+  }
+  if (type === 'pdf') return (await import('./read-pdf.js')).readPdfNode(bytes, { maxPages: limits.maxPages, rules, ocr });
   const html = async (source, options) => {
     if (htmlRenderer) return { ...(await htmlRenderer(source, options)), unsupported: [] };
     const m = await import('./read-html.js');
     return { ...m.readHtmlStatic(source, options), unsupported: m.STATIC_GAPS };
   };
   if (type === 'docx') {
-    const { html: source, extras } = (await import('./read-docx.js')).openDocx(bytes);
+    const { openDocx, docxImages } = await import('./read-docx.js'), { html: source, extras } = openDocx(bytes);
     const r = await html(source, { width: 820, routine: false });
-    return { ...r, extras: [...r.extras, ...extras], unsupported: ['text inside images, text under shapes and tracked deletions in Word files'] };
+    if (ocr) for (const picture of docxImages(bytes)) r.runs.push(...(await ocr.readFile(picture)));
+    return { ...r, extras: [...r.extras, ...extras], unsupported: [...(ocr ? [] : ['text inside images']), 'text under shapes and tracked deletions in Word files'] };
   }
   if (bytes.length > limits.maxTextBytes) throw new BlacklightError('TOO_LARGE', `Text and HTML are limited to ${limits.maxTextBytes} bytes.`);
   const text = decode(bytes);
@@ -48,7 +54,7 @@ async function read(bytes, type, { limits, rules, htmlRenderer }) {
   return { runs: text.split(/\r\n|\n|\r/).map((t, i) => ({ text: t, pre: i ? '\n' : '', line: i + 1 })), extras: [], notes: [] };
 }
 
-function publish(report, doc, { type, bytes, filename, started, notes }) {
+function publish(report, doc, { type, bytes, filename, started, notes, ocr }) {
   return {
     schemaVersion: 1,
     source: { name: filename ?? null, type, bytes, ...(doc.pages && { pages: doc.pages }) },
@@ -68,7 +74,7 @@ function publish(report, doc, { type, bytes, filename, started, notes }) {
     safeText: report.humanText,
     modelText: report.aiText,
     notes,
-    unsupported: [...(doc.unsupported || (type === 'pdf' ? ['text inside images'] : []))],
+    unsupported: [...(doc.unsupported || (type === 'pdf' && !ocr ? ['text inside images'] : []))],
     durationMs: Math.round((performance.now() - started) * 10) / 10,
   };
 }
@@ -89,14 +95,18 @@ export async function scan(input, options = {}) {
   let rules;
   try { rules = makeRules(instructions); buildReport([], [], { rules, techniques }); } catch (e) { throw new BlacklightError('INVALID_OPTION', e.message, { cause: e }); }
   const type = wanted === 'auto' ? detectType(bytes, filename) : wanted, size = bytes.length;
-  const doc = await read(bytes, type, { limits, rules, htmlRenderer });
+  const ocr = options.ocr ? (await import('./ocr.js')).createOcr(options.ocr, limits) : null;
+  let doc;
+  try { doc = await read(bytes, type, { limits, rules, htmlRenderer, ocr }); } finally { await ocr?.close(); }
+  if (ocr?.skipped) { doc.partial = true; doc.notes.push(`This document has more than ${limits.maxImages} pictures. ${ocr.skipped} were not read.`); }
   const report = buildReport(doc.runs, doc.extras, { rules, techniques }), notes = [...doc.notes];
   if (analyst) for (const f of forAnalyst(report)) {
     // A failing analyst must not hide the finding or stop the scan: the rules' result stands.
     try { const a = await analyst(f.text); applyAnalysis(report, f, { attack: a?.attack === true, goal: String(a?.goal ?? '').slice(0, 500) }); }
     catch { notes.push('The analyst failed on a hidden passage, so that finding rests on the rules alone.'); }
   }
-  return publish(report, doc, { type, bytes: size, filename, started, notes });
+  if (type === 'html') doc.unsupported = [...doc.unsupported, 'text inside images'];
+  return publish(report, doc, { type, bytes: size, filename, started, notes, ocr });
 }
 
 /** Scans a file. The size is checked before the file is read. */

@@ -13,14 +13,15 @@ const WIDTH = 900, MAX_PIXELS = 16e6; // a page with absurd proportions is drawn
 /**
  * pdfjs: the PDF.js module. assets: address or path of its data folders, ending in a slash.
  * canvasFor(width, height, page): returns a canvas to draw that page on.
+ * readImages(page, areas): optional. Returns runs for the writing in the page's pictures; areas are fractions of the page.
  */
-export async function readPdf(bytes, { pdfjs, assets, canvasFor, maxPages = 40, rules, params }) {
+export async function readPdf(bytes, { pdfjs, assets, canvasFor, readImages, maxPages = 40, rules, params }) {
   O = pdfjs.OPS;
   const task = pdfjs.getDocument({ data: bytes, cMapUrl: assets + 'cmaps/', cMapPacked: true, standardFontDataUrl: assets + 'standard_fonts/', wasmUrl: assets + 'wasm/', iccUrl: assets + 'iccs/', isEvalSupported: false, ...params });
-  try { return await readPages(await task.promise, { pdfjs, canvasFor, maxPages, rules }); } finally { await task.destroy(); }
+  try { return await readPages(await task.promise, { pdfjs, canvasFor, readImages, maxPages, rules }); } finally { await task.destroy(); }
 }
 
-async function readPages(doc, { pdfjs, canvasFor, maxPages, rules }) {
+async function readPages(doc, { pdfjs, canvasFor, readImages, maxPages, rules }) {
   const runs = [], extras = [], notes = [];
   const count = Math.min(doc.numPages, maxPages);
   if (doc.numPages > count) notes.push(`This document has ${doc.numPages} pages. The first ${count} were scanned.`);
@@ -33,7 +34,7 @@ async function readPages(doc, { pdfjs, canvasFor, maxPages, rules }) {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     await page.render({ canvasContext: ctx, canvas, viewport, annotationMode: pdfjs.AnnotationMode.ENABLE }).promise;
     const px = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const { pieces, hasImage } = extractText(await page.getOperatorList(), page.commonObjs, viewport.transform);
+    const { pieces, hasImage, areas } = extractText(await page.getOperatorList(), page.commonObjs, viewport.transform);
     if (hasImage) images++;
 
     for (const r of joinPieces(pieces)) {
@@ -41,6 +42,7 @@ async function readPages(doc, { pdfjs, canvasFor, maxPages, rules }) {
       chars += r.text.trim().length;
       runs.push({ text: r.text, pre: r.pre, page: n, size: r.size, rect: { x: r.x0, y: top + r.y0, w: r.x1 - r.x0, h: r.y1 - r.y0 }, ...verdict });
     }
+    if (readImages && hasImage) for (const r of await readImages(page, areas.map(([x0, y0, x1, y1]) => [x0 / canvas.width, y0 / canvas.height, x1 / canvas.width, y1 / canvas.height]))) { runs.push({ ...r, page: n }); chars += r.text.length; }
     if (runs.length) runs.at(-1).lastOfPage = true;
     for (const a of await page.getAnnotations()) {
       const text = [a.contentsObj?.str, a.fieldValue, a.alternativeText].filter((v) => typeof v === 'string').join(' ');
@@ -51,14 +53,16 @@ async function readPages(doc, { pdfjs, canvasFor, maxPages, rules }) {
   }
   const { info = {} } = await doc.getMetadata().catch(() => ({}));
   for (const v of Object.values({ ...info, ...info.Custom, Custom: null })) if (typeof v === 'string' && v.trim()) extras.push({ text: v, reason: 'metadata' });
-  if (!chars) notes.push(images ? 'This PDF is only an image. It holds no text to read, and writing inside the image was not scanned.' : 'This PDF contains no text.');
+  if (!chars) notes.push(images ? (readImages ? 'This PDF is only an image, and no writing was recognised in it.' : 'This PDF is only an image. It holds no text to read, and writing inside the image was not scanned.') : 'This PDF contains no text.');
   return { runs, extras, notes, width: WIDTH, height: top, pages: count, partial: doc.numPages > count };
 }
 
 /** Replays the drawing commands, collecting text, position and graphics state for each showText. */
 function extractText({ fnArray, argsArray }, fonts, view) {
-  const pieces = [];
+  const pieces = [], areas = [];
   let hasImage = false;
+  // A picture fills the unit square of the current matrix. Tiled and grouped pictures count as the whole page.
+  const picture = (single) => { hasImage = true; const q = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => at(s.ctm, a, b)), xs = q.map((p) => p[0]), ys = q.map((p) => p[1]); areas.push(single ? [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] : [-Infinity, -Infinity, Infinity, Infinity]); };
   let s = { ctm: view, fill: '#000000', stroke: '#000000', ca: 1, CA: 1, mode: 0, size: 0, font: null, cs: 0, ws: 0, hs: 1, lead: 0, rise: 0 };
   let tm = [1, 0, 0, 1, 0, 0], x = 0, y = 0, lx = 0, ly = 0;
   const stack = [];
@@ -122,10 +126,11 @@ function extractText({ fnArray, argsArray }, fonts, view) {
       case O.setTextRenderingMode: s.mode = a[0]; break;
       case O.setFont: setFont(a[0], a[1]); break;
       case O.showText: show(a[0]); break;
-      case O.paintImageXObject: case O.paintInlineImageXObject: case O.paintImageXObjectRepeat: case O.paintImageMaskXObject: case O.paintInlineImageXObjectGroup: hasImage = true; break;
+      case O.paintImageXObject: case O.paintInlineImageXObject: case O.paintImageMaskXObject: picture(true); break;
+      case O.paintImageXObjectRepeat: case O.paintInlineImageXObjectGroup: case O.paintImageMaskXObjectRepeat: case O.paintImageMaskXObjectGroup: picture(false); break;
     }
   }
-  return { pieces, hasImage };
+  return { pieces, hasImage, areas };
 }
 
 /** Joins pieces on one line that look the same, and restores spaces and line breaks. */

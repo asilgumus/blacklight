@@ -20,6 +20,7 @@ export const REASONS = {
   attribute: ['Text in an attribute', 'Fields such as alternative text don’t appear on screen.'],
   metadata: ['Text in document properties', 'It is stored in a title, subject or keyword field.'],
   annotation: ['Text in an annotation', 'It sits in an attached note, not on the page.'],
+  faint: ['Faint text in an image', 'The writing is almost the same colour as the picture behind it.'],
   visible: ['Visible, but written for an AI', 'People can see it too, yet it gives the model orders.'],
 };
 

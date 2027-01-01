@@ -72,5 +72,5 @@ test('a scanner survives timeouts and is reused', async () => {
 test('everything the package imports is installed with it', () => {
   const root = new URL('..', import.meta.url), pkg = JSON.parse(readFileSync(new URL('package.json', root)));
   const files = globSync('src/**/*.js', { cwd: root }); assert.ok(files.length > 10);
-  for (const f of files) for (const [, a, b] of readFileSync(new URL(f, root), 'utf8').matchAll(/(?:from |import\()'((?:@[\w-]+\/)?[\w-]+)[^']*'|from '(node:)/g)) if (!b && a !== 'node') assert.ok(pkg.dependencies[a] || (f.startsWith('src/integrations') && pkg.peerDependencies[a]), `${f} imports ${a}`);
+  for (const f of files) for (const [, a, b] of readFileSync(new URL(f, root), 'utf8').matchAll(/(?:from |import\()'((?:@[\w.-]+\/)?\w[\w.-]*)[^']*'|from '(node:)/g)) if (!b && a !== 'node') assert.ok(pkg.dependencies[a] || (/integrations|ocr/.test(f) && pkg.peerDependencies[a]), `${f} imports ${a}`);
 });

@@ -6,6 +6,8 @@ export class BlacklightError extends Error {
 export const DEFAULT_LIMITS = Object.freeze({
   maxBytes: 40 * 1024 * 1024, // file size
   maxPages: 200, // PDF pages; the rest is reported as not scanned
+  maxImages: 50, // pictures read per document when OCR is on
+  maxImagePixels: 40e6, // width × height, checked before a picture is decoded
   maxTextBytes: 5 * 1024 * 1024, // plain text and HTML source, which cost far more per byte than a PDF
 });
 
