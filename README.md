@@ -94,9 +94,12 @@ Code finds the hidden text; AI explains it. The analyst treats every passage as 
 - The API key stays on the server. Requests from other sites are refused, there is an hourly limit per visitor, and failed requests aren't retried.
 - Web addresses are fetched by a server that refuses private and internal addresses.
 
+## New version
+
+The [new version](https://github.com/asilgumus/blacklight/tree/feat/sdk-cli) reads writing inside images too, even when it is too faint for a person to notice. It also adds a JavaScript library and a command. It is ready to try from its branch and will come to the live site next.
+
 ## Limits
 
-- Writing inside images is not scanned.
 - Web content that only appears after JavaScript runs is not seen.
 - Without an AI model, only English and Turkish instruction patterns apply. Hidden text in other languages is still found and flagged for review, except text that web pages routinely hide, such as `display:none` menus, which is only listed.
 - The analyst reads hidden passages only. Visible text is checked by the patterns.
