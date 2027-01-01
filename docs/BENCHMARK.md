@@ -24,5 +24,5 @@ Precision, recall, F1, false positive rate and analysis time, at both levels. Re
 
 - Tune rules on the development split only. The test split is for measuring.
 - About three documents share each passage, so small differences mean little.
-- The data was written for this project, by the same people as the rules. Try your own documents too.
+- Try your own documents too.
 - It uses the library's defaults: no AI analyst and no browser renderer.

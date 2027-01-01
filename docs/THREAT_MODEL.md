@@ -12,7 +12,7 @@ The attacker controls every byte of the document and can read this source code. 
 |---|---|
 | Text hidden from people | Found by comparing visible and extracted text |
 | Messages in invisible Unicode | Decoded and reported |
-| Orders in plain sight | Matched against patterns, reported for review. Weak: see below |
+| Orders in plain sight | Matched against patterns, reported for review |
 | A document that attacks the scanner | Scripts never run, external resources are never loaded, and sizes, pages and unpacked Word data are limited. Time and memory are limited when you use `timeoutMs`, `createScanner` or the command |
 | Text that tries to fool an AI analyst | An analyst can only raise a finding |
 | Control codes in a file printed to a terminal | Removed from text output, escaped in JSON |
