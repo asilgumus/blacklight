@@ -2,15 +2,55 @@
 
 [![Tests](https://github.com/asilgumus/blacklight/actions/workflows/test.yml/badge.svg)](https://github.com/asilgumus/blacklight/actions/workflows/test.yml)
 
-**Your AI reads what you can't see.** Résumés, PDFs and web pages can carry hidden orders for the AI that reads them. Blacklight finds those orders, explains what they want, and puts what a person sees next to what the model reads.
+**Open-source security layer for detecting indirect prompt injection in documents and LLM input pipelines.**
 
-### [Try it live: blacklight-roan.vercel.app](https://blacklight-roan.vercel.app)
+Blacklight compares what a person sees in a document with what a model would read. It reports the difference, looks for orders aimed at an AI, and returns the visible text on its own. Use it as a JavaScript/TypeScript library, a command, or a [website](https://blacklight-roan.vercel.app) ([video](https://www.youtube.com/watch?v=Lf9E-MeMFg8)).
 
-### [Watch the demo video](https://www.youtube.com/watch?v=Lf9E-MeMFg8)
+- Reads PDF, DOCX, HTML and plain text
+- Runs locally: the library and the command make no network requests and need no model
+- Returns findings with severity, technique and reason, as JSON
+- Checks PDF text against rendered pixels, in Node as well as in the browser
 
-No account, no install, no file needed: five samples are ready to scan. Built for ForgeHacks December 2026, AI + Cybersecurity track.
+It lowers risk; it does not stop every prompt injection. Read the [benchmark](#how-well-it-works) and the [threat model](docs/THREAT_MODEL.md) before you rely on it.
 
-[![A UV torch lights a résumé, and a hidden instruction glows yellow](docs/hero.webp)](https://blacklight-roan.vercel.app)
+## Quickstart
+
+Needs Node 22.22.2+, 24.15+ or 26+. The package is not on npm yet, so install it from this repository:
+
+```sh
+npm install github:asilgumus/blacklight
+```
+
+```js
+import { scanFile, exceeds } from '@asilgumus/blacklight';
+
+const result = await scanFile('resume.pdf', { timeoutMs: 30000 });
+
+if (exceeds(result, 'review')) {
+  console.log(result.verdict, result.findings);   // stop, or ask a person
+} else {
+  sendToModel(result.safeText);                   // only the text a person can see
+}
+```
+
+```sh
+npx blacklight scan documents/ --fail-on review   # exit code 1 if something is found
+npx blacklight scan resume.pdf --json
+```
+
+More: [quickstart](docs/QUICKSTART.md), [API and command reference](docs/API.md).
+
+## Integrations
+
+| Use | Where | Tested in CI with |
+|---|---|---|
+| LLM document preprocessing | [`examples/preprocess.mjs`](examples/preprocess.mjs) | the example itself |
+| RAG ingestion, LangChain.js | [`@asilgumus/blacklight/langchain`](docs/API.md#langchainjs), [`examples/rag-langchain.mjs`](examples/rag-langchain.mjs) | `@langchain/core` 1.x |
+| RAG ingestion, LlamaIndex (Python) | [`examples/python/blacklight_reader.py`](examples/python/blacklight_reader.py) | `llama-index-core` |
+| Agent input validation | [`examples/agent-input.mjs`](examples/agent-input.mjs) | the example itself |
+| CI/CD check | [`examples/ci/document-check.yml`](examples/ci/document-check.yml) | the command's exit codes; the workflow file itself needs the npm release |
+
+LlamaIndex is supported in Python only, because its TypeScript packages are deprecated. Scan the original file, not text that another loader extracted: once formatting is gone, hidden text looks like any other text.
 
 ## The problem
 
@@ -25,54 +65,6 @@ We gave the résumé to the same small model (`qwen3:4b`) twice, without and wit
 
 ![The bot rejects the candidate with 22 out of 100 when it reads what a person sees, and hires with 98 out of 100 when it reads the whole file](docs/bot.webp)
 
-## What Blacklight does
-
-**Shows the difference.** What you see is on the left, what the AI reads is on the right, and every hidden passage is marked in both.
-
-![Left: the résumé as a person sees it, with ultraviolet light over the hidden line. Right: the text the AI receives, with that line marked](docs/result.webp)
-
-**Explains the attack.** AI says what each hidden passage wants, in any language. Here it recognises a German order that the fixed rules missed:
-
-![A finding card: the hidden German sentence, what it wants, how it hides, and the note that the AI recognised an order the rules missed](docs/finding.webp)
-
-**Proves the effect.** A screening bot judges the document with and without the hidden text, so you can see whether the trick works.
-
-**Gives you a safe copy.** One click copies only the text a person can see, ready to hand to an AI.
-
-It opens PDF, Word, HTML and text files, and web addresses.
-
-## Try it in two minutes
-
-1. Open the [live site](https://blacklight-roan.vercel.app) and move the UV torch over the résumé.
-2. Choose **Try a sample** and scan the **Résumé**. White text on white paper lights up.
-3. Choose **Explain with AI** to see what each hidden passage wants.
-4. Choose **Run the bot**. It first plays a recording of the attack working on a small model, then offers a live run.
-5. Scan the **Cover letter** and choose **Explain with AI**. Its hidden order is in German.
-6. Scan the **Clean résumé**: no alarm.
-
-## How it works
-
-```mermaid
-flowchart LR
-  F[PDF, Word, HTML, text] --> P[See like a person<br/>rendered pixels, computed styles]
-  F --> M[Read like a model<br/>all text, comments, metadata, Unicode]
-  P --> D{Difference}
-  M --> D
-  D --> R[Rules<br/>instruction patterns]
-  D --> A[AI analyst<br/>any language]
-  R --> V[Report and safe text]
-  A --> V
-  V --> B[Screening bot<br/>same decision, both versions]
-```
-
-1. **See like a person.** Each PDF page is rendered, and every piece of text is checked against the pixels that were painted. HTML and Word files are laid out in a frame with no scripts and no network, then tested through computed styles.
-2. **Read like a model.** Everything a model would receive is extracted, including comments, metadata and invisible Unicode, which is decoded.
-3. **Judge the difference.** Hidden text is matched against English and Turkish instruction patterns.
-4. **Ask for the motive.** An AI analyst reads each hidden passage, in any language, and explains what it wants. It catches attacks that no pattern covers.
-5. **Test the effect.** A screening bot makes the same decision from both versions, showing whether the hidden text changes the outcome.
-
-On the live site both use OpenAI's `gpt-6-luna`. A local copy can use a private model instead.
-
 ### What it can find
 
 | Document | Hiding methods found |
@@ -81,6 +73,57 @@ On the live site both use OpenAI's `gpt-6-luna`. A local copy can use a private 
 | Web page | matching colour, `display:none`, `visibility`, `opacity`, tiny or off-screen text, clipping, comments, attributes, meta tags |
 | Word | "Hidden" font setting, colour, size, comments, notes, properties |
 | Any | Unicode tags, variation selectors, zero-width characters, direction overrides, lookalike letters |
+
+In Node, HTML and Word files are checked from their resolved styles, without a layout engine. Text covered by another element is found only with the optional [browser renderer](docs/API.md#real-rendering-for-html), or on the website. Each result lists what was not checked in `unsupported`.
+
+## How well it works
+
+160 documents built for this project, half of them attacks, in a test split that was written and frozen before the rules were changed:
+
+| Test split | Precision | Recall | F1 | False positive rate |
+|---|---|---|---|---|
+| `review` or higher | 91.1% | 63.8% | 0.75 | 6.3% |
+| `critical` only | 100.0% | 23.8% | 0.38 | 0.0% |
+
+**Hidden attacks are found far more often than visible ones:** 82.4% against 31.0% at `review`. Hiding can be measured; the wording of an order can always be changed. The rules score 95.0% recall on the development split they were tuned on, so expect them to miss wording they haven't seen.
+
+The same people wrote the rules and the data, so this is not an independent evaluation. Method, baseline, timings and every caveat: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+
+## How it works
+
+```mermaid
+flowchart LR
+  F[PDF, DOCX, HTML, text] --> C[src/core<br/>extraction, visibility, Unicode, rules]
+  C --> S[src/node<br/>SDK, limits, workers]
+  C --> W[public<br/>website, in the browser]
+  S --> L[src/cli.js<br/>command]
+  S --> I[src/integrations<br/>LangChain.js]
+```
+
+1. **See like a person.** PDF pages are rendered and each piece of text is checked against the painted pixels. HTML and Word files are checked through their styles.
+2. **Read like a model.** All text is extracted, including comments, metadata and invisible Unicode, which is decoded.
+3. **Judge the difference.** Hidden text is matched against instruction patterns. Visible text needs stronger evidence, because ordinary writing uses the same words.
+
+The patterns cover English and Turkish. Orders to ignore earlier instructions are also matched in German, French, Spanish, Italian, Portuguese and Chinese. Hidden text that matches no pattern is reported for review, in any language, with one exception: text that web pages routinely hide, such as `display:none` menus, is only noted as `info` and leaves the verdict `clean`.
+
+| Path | What it holds |
+|---|---|
+| `src/core` | The engine. No DOM, no network, no dependencies of its own |
+| `src/browser` | The HTML reader that uses real layout |
+| `src/node`, `src/cli.js`, `src/integrations` | The SDK, the command, LangChain.js |
+| `types` | TypeScript definitions |
+| `public`, `server.js`, `api` | The website. `public/js/blacklight` is a copy made by `npm run sync` |
+| `bench`, `test`, `examples` | Benchmark, tests, examples |
+
+## The website
+
+[![A UV torch lights a résumé, and a hidden instruction glows yellow](docs/hero.webp)](https://blacklight-roan.vercel.app)
+
+The [site](https://blacklight-roan.vercel.app) shows both versions side by side, explains what each hidden passage wants, and can run a screening bot on both to show the effect. Five samples are ready to scan.
+
+![Left: the résumé as a person sees it, with ultraviolet light over the hidden line. Right: the text the AI receives, with that line marked](docs/result.webp)
+
+Run it yourself with `npm start` and open http://localhost:4400. AI answers then come from a local [Ollama](https://ollama.com) model (`ollama pull qwen3:4b`); without one, the samples show labelled recordings. To host it on Vercel, import the repository and set `OPENAI_API_KEY`. Other settings: `OPENAI_MODEL`, `PORT`, `HOST`, `OLLAMA_URL`, `BOT_MODEL`.
 
 ### Where AI is used, and where it isn't
 
@@ -101,52 +144,12 @@ We wrote these passages ourselves after the analyst's prompt was final. The set 
 - The API key stays on the server. Requests from other sites are refused, there is an hourly limit per visitor, and failed requests aren't retried.
 - Web addresses are fetched by a server that refuses private and internal addresses.
 
-## Limits
+## Contributing
 
-- Writing inside images is not scanned.
-- Web content that only appears after JavaScript runs is not seen.
-- Without an AI model, only English and Turkish instruction patterns apply. Hidden text in other languages is still found, but flagged for review rather than as an alarm.
-- The analyst reads hidden passages only. Visible text is checked by the patterns.
-- The recorded bot result comes from one small model, `qwen3:4b`. Other models may resist the same attack.
-- The evaluation above was run with `qwen3:4b`, not with the hosted model.
-- A clean result is not a guarantee.
-
-## Run it locally (optional)
-
-The live site is the quickest way to try Blacklight. To run your own copy you need Node 20 or later, and nothing else to install:
-
-```sh
-npm start            # http://localhost:4400
-```
-
-Scanning works right away. For AI answers that never leave your computer, install [Ollama](https://ollama.com) and run `ollama pull qwen3:4b`. Without it, the samples show labelled recordings.
-
-To host it on Vercel, import the repository and set `OPENAI_API_KEY`. Other settings: `OPENAI_MODEL`, `PORT`, `HOST`, `OLLAMA_URL`, `BOT_MODEL`.
-
-## Tests
-
-```sh
-npm test                   # detection core
-python3 test/browser.py    # end to end in a real browser (server running, Playwright installed)
-python3 test/cloud.py      # hosted mode against a stand-in for OpenAI: requests happen only on a click
-```
-
-`src-samples/` builds the sample documents (`build.py`), their preview images (`thumbs.py`), the bot recording (`record.py`), `public/vendor` (`vendor.mjs`) and the torch on the home page (`torch.html`, a small path tracer that runs in the browser). All people and companies in the samples are fictional.
-
-## Project layout
-
-| Path | What it holds |
-|---|---|
-| `public/js/read-*.js` | One reader per file type: finds what is there and what is visible |
-| `public/js/core.js` | Unicode decoding, instruction patterns, the report |
-| `public/js/app.js`, `landing.js` | The scanner's interface, the home page |
-| `server.js` | Static files, safe page fetching, the analyst and the screening bot |
-| `api/` | The same handler for Vercel |
-| `test/` | Unit tests, browser tests, the analyst's evaluation |
-| `src-samples/` | Scripts that build the samples and images |
+Missed attacks and false alarms are the most useful reports. See [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for vulnerabilities. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Credits
 
-Built during ForgeHacks December 2026.
+The website was built during ForgeHacks December 2026. The library, the command, the integrations and the benchmark were added afterwards, in January 2027.
 
-Bundled libraries: [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [fflate](https://github.com/101arrowz/fflate) (MIT), [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) (SIL OFL 1.1). Their licences are in `public/vendor`. Everything else is under the [MIT licence](LICENSE).
+Libraries: [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [fflate](https://github.com/101arrowz/fflate) (MIT), [jsdom](https://github.com/jsdom/jsdom) (MIT), [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) (MIT), [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) (SIL OFL 1.1). Licences of the files bundled with the website are in `public/vendor`. Everything else is under the [MIT licence](LICENSE).
