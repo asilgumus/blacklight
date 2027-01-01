@@ -1,0 +1,14 @@
+# Copy to .github/workflows/. Fails the build when a document in docs/ holds a hidden or visible order for an AI.
+# The package has to be on npm first; until then, install it from the repository: npm install github:asilgumus/blacklight
+name: Document check
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  blacklight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npx --yes @asilgumus/blacklight@1 scan docs --fail-on review
