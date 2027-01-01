@@ -7,6 +7,7 @@
 Blacklight compares what a person sees in a document with what a model would read. It reports the difference, looks for orders aimed at an AI, and returns the visible text on its own. Use it as a JavaScript/TypeScript library, a command, or a [website](https://blacklight-roan.vercel.app) ([video](https://www.youtube.com/watch?v=Lf9E-MeMFg8)).
 
 - Reads PDF, DOCX, HTML and plain text
+- Reads the writing in pictures, including scanned PDFs and writing too faint for a person to notice ([OCR](#writing-in-pictures), optional)
 - Runs locally: the library and the command make no network requests and need no model
 - Returns findings with severity, technique and reason, as JSON
 - Checks PDF text against rendered pixels, in Node as well as in the browser
@@ -72,9 +73,25 @@ We gave the résumé to the same small model (`qwen3:4b`) twice, without and wit
 | PDF | matching colour, invisible text mode, transparency, tiny text, covered or clipped text, off-page text, properties, annotations |
 | Web page | matching colour, `display:none`, `visibility`, `opacity`, tiny or off-screen text, clipping, comments, attributes, meta tags |
 | Word | "Hidden" font setting, colour, size, comments, notes, properties |
+| Pictures, with OCR on | writing almost the same colour as its background, orders in plain sight |
 | Any | Unicode tags, variation selectors, zero-width characters, direction overrides, lookalike letters |
 
 In Node, HTML and Word files are checked from their resolved styles, without a layout engine. Text covered by another element is found only with the optional [browser renderer](docs/API.md#real-rendering-for-html), or on the website. Each result lists what was not checked in `unsupported`.
+
+## Writing in pictures
+
+Blacklight can read pictures in PDF and Word files, scanned pages, and PNG and JPG files. It uses [Tesseract.js](https://github.com/naptha/tesseract.js) on your own computer, and nothing is downloaded during a scan. OCR is off by default because it adds a second or more per document. Install it next to Blacklight:
+
+```sh
+npm install tesseract.js @tesseract.js-data/eng     # add @tesseract.js-data/tur for Turkish
+npx blacklight scan scans/ --ocr-lang eng,tur
+```
+
+```js
+await scanFile('scan.png', { ocr: { languages: ['eng', 'tur'] } });
+```
+
+Every picture is read twice: as it is, and with only its faintest parts made visible. Writing that appears in the second pass is hard for a person to see, so an order found there is an alarm. OCR works in the library and the command, not on the website.
 
 ## Benchmark
 
@@ -136,4 +153,4 @@ Missed attacks and false alarms are the most useful reports. See [CONTRIBUTING.m
 
 The website was built during ForgeHacks December 2026. The library, the command, the integrations and the benchmark were added afterwards, in January 2027.
 
-Libraries: [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [fflate](https://github.com/101arrowz/fflate) (MIT), [jsdom](https://github.com/jsdom/jsdom) (MIT), [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) (MIT), [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) (SIL OFL 1.1). Licences of the files bundled with the website are in `public/vendor`. Everything else is under the [MIT licence](LICENSE).
+Libraries: [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [fflate](https://github.com/101arrowz/fflate) (MIT), [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache 2.0, optional), [jsdom](https://github.com/jsdom/jsdom) (MIT), [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) (MIT), [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) (SIL OFL 1.1). Licences of the files bundled with the website are in `public/vendor`. Everything else is under the [MIT licence](LICENSE).

@@ -1,6 +1,6 @@
 # Reference
 
-- [scan, scanFile](#scaninput-options) · [Result](#result) · [exceeds](#exceedsresult-level) · [createScanner](#createscanner) · [Rules](#rules) · [Real rendering](#real-rendering-for-html) · [AI analyst](#ai-analyst) · [Errors](#errors) · [LangChain.js](#langchainjs) · [Command](#command)
+- [scan, scanFile](#scaninput-options) · [Result](#result) · [exceeds](#exceedsresult-level) · [createScanner](#createscanner) · [Rules](#rules) · [Real rendering](#real-rendering-for-html) · [OCR](#ocr) · [AI analyst](#ai-analyst) · [Errors](#errors) · [LangChain.js](#langchainjs) · [Command](#command)
 
 Types are included. The package is ESM only.
 
@@ -10,11 +10,12 @@ Types are included. The package is ESM only.
 
 | Option | Default | |
 |---|---|---|
-| `type` | `"auto"` | `"pdf"`, `"docx"`, `"html"` or `"text"`. Auto looks at the content first; the file name only helps to recognise HTML |
+| `type` | `"auto"` | `"pdf"`, `"docx"`, `"html"`, `"text"` or `"image"`. Auto looks at the content first; the file name only helps to recognise HTML |
 | `filename` | | Shown in the result |
-| `limits` | see below | `maxBytes` (40 MiB), `maxPages` (200), `maxTextBytes` (5 MiB, for HTML and text) |
+| `limits` | see below | `maxBytes` (40 MiB), `maxPages` (200), `maxImages` (50 pictures read by OCR), `maxImagePixels` (40 million, for picture files and pictures in Word), `maxTextBytes` (5 MiB, for HTML and text) |
 | `timeoutMs` | none | Scans in a worker thread that is stopped after this time |
 | `instructions`, `techniques` | | See [rules](#rules) |
+| `ocr` | off | See [OCR](#ocr) |
 | `htmlRenderer` | built in | See [real rendering](#real-rendering-for-html) |
 | `analyst` | none | See [AI analyst](#ai-analyst) |
 
@@ -76,7 +77,7 @@ await scan(text, {
 ```
 
 - **Instruction rules** say what an order looks like: `override`, `role`, `address`, `outcome`, `conceal`, `exfil`, `destination`, `score`, `tool`, `pipe`, `report`, `persona`, `vouch`. Patterns are tested on lower-case text without accents. In visible text one `strong` rule is enough; otherwise two different rules must match.
-- **Techniques** say how text was hidden: `camouflage`, `tiny`, `invisible`, `transparent`, `covered`, `offpage`, `removed`, `clipped`, `vanish`, `tags`, `varbytes`, `zwbits`, `zerowidth`, `bidi`, `homoglyph`, `comment`, `attribute`, `metadata`, `annotation`, `visible`. Each can be set to `off`, `info`, `review` or `critical`. Hidden text stays out of `safeText` even when its technique is off.
+- **Techniques** say how text was hidden: `camouflage`, `tiny`, `invisible`, `transparent`, `covered`, `offpage`, `removed`, `clipped`, `vanish`, `tags`, `varbytes`, `zwbits`, `zerowidth`, `bidi`, `homoglyph`, `comment`, `attribute`, `metadata`, `annotation`, `faint`, `visible`. Each can be set to `off`, `info`, `review` or `critical`. Hidden text stays out of `safeText` even when its technique is off.
 
 Custom patterns are your code: a badly written one can be very slow.
 
@@ -95,6 +96,16 @@ await browser.close();
 
 The document's scripts stay off and every request is refused, so external stylesheets are not loaded here either. Keep Chromium's sandbox on.
 
+## OCR
+
+```js
+await scanFile('scan.pdf', { ocr: { languages: ['eng', 'tur'] }, timeoutMs: 120000 });   // ocr: true means English
+```
+
+Needs `tesseract.js` and one `@tesseract.js-data/<language>` package per language. Reads pictures in PDF and DOCX files, and PNG and JPG files. Pictures in HTML are not read.
+
+Ordinary writing in a picture joins `safeText` and is checked like visible text. Writing that is almost the same colour as its background gets the technique `faint` and stays out of `safeText`. Alone it is `info`, because watermarks are faint too; with an order it is `review` or `critical`. Text drawn on top of a picture in a PDF can appear twice. When a document has more than `maxImages` pictures, the result is marked incomplete.
+
 ## AI analyst
 
 Rules can't read every language. You can pass a function that asks a model of your choice about each hidden passage, at most eight per document:
@@ -109,7 +120,7 @@ await scan(bytes, { analyst: async (passage) => ({ attack: true, goal: 'Wants a 
 
 Every failure throws a `BlacklightError` with a `code`. Treat an error as "not scanned", never as clean.
 
-`INVALID_INPUT`, `INVALID_OPTION`, `UNSUPPORTED_TYPE`, `TOO_LARGE`, `PARSE_FAILED`, `ENCRYPTED`, `RENDERER_UNAVAILABLE` (no canvas build for this platform, PDF only), `TIMEOUT`, `OUT_OF_MEMORY`, `SCAN_FAILED`, `CLOSED`, `UNSAFE_DOCUMENT` (LangChain), `OUTPUT_EXISTS` (command). `scanFile` also passes on file system errors such as `ENOENT`.
+`INVALID_INPUT`, `INVALID_OPTION`, `UNSUPPORTED_TYPE`, `TOO_LARGE`, `PARSE_FAILED`, `ENCRYPTED`, `RENDERER_UNAVAILABLE` (no canvas build for this platform, PDF and OCR only), `OCR_UNAVAILABLE` (packages missing), `TIMEOUT`, `OUT_OF_MEMORY`, `SCAN_FAILED`, `CLOSED`, `UNSAFE_DOCUMENT` (LangChain), `OUTPUT_EXISTS` (command). `scanFile` also passes on file system errors such as `ENOENT`.
 
 ## LangChain.js
 
@@ -141,4 +152,4 @@ Pass such a file with `--config`. It is never picked up by itself, so a scanned 
 | 1 | At least one finding at or above it |
 | 2 | Wrong usage, or a document that couldn't be fully scanned |
 
-Code 1 wins when both apply. `--fail-on never` ignores findings but still returns 2 for failures. Folders are searched for `.pdf .docx .html .htm .xhtml .txt .md`; `node_modules`, `.git` and symbolic links are skipped.
+Code 1 wins when both apply. `--fail-on never` ignores findings but still returns 2 for failures. Folders are searched for `.pdf .docx .html .htm .xhtml .txt .md`; `node_modules`, `.git` and symbolic links are skipped. With `--ocr`, also for `.png .jpg .jpeg`.

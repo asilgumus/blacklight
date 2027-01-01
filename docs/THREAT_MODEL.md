@@ -21,7 +21,7 @@ The attacker controls every byte of the document and can read this source code. 
 ## What it does not do
 
 - **It does not stop all prompt injection.** Rewording a visible order is enough to avoid the patterns.
-- **No text inside images.** There is no OCR. A scanned PDF is reported as holding no text.
+- **Pictures are read only with `ocr` on.** Without it, a scanned PDF is reported as holding no text. With it, handwriting, decorative or very small writing, faint writing on a photo or pattern, and attacks hidden in pixel patterns can be missed. Pictures in HTML files are not read.
 - **No layout for HTML and Word in Node by default.** Covered text needs the browser renderer.
 - **No external stylesheets or scripts.** Text they hide looks visible, and text they create is not seen. The result has a note about stylesheets.
 - **Word:** tracked deletions, charts, embedded files and text under shapes are not checked. Headers, footers, comments and notes are.
