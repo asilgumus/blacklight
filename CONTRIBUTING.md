@@ -17,6 +17,7 @@ node test/renderer.mjs                       # needs: npx playwright-core instal
 python3 test/llamaindex.py                   # needs: pip install llama-index-core
 npm start & python3 test/browser.py          # needs: pip install playwright
 python3 test/cloud.py
+python3 test/ocr_browser.py                  # needs: npm ci, playwright
 ```
 
 ## Rules of the project

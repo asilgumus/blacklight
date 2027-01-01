@@ -80,7 +80,11 @@ In Node, HTML and Word files are checked from their resolved styles, without a l
 
 ## Writing in pictures
 
-Blacklight can read pictures in PDF and Word files, scanned pages, and PNG and JPG files. It uses [Tesseract.js](https://github.com/naptha/tesseract.js) on your own computer, and nothing is downloaded during a scan. OCR is off by default because it adds a second or more per document. Install it next to Blacklight:
+Blacklight can read pictures in PDF and Word files, scanned pages, and PNG and JPG files. It uses [Tesseract.js](https://github.com/naptha/tesseract.js) on your own computer.
+
+**On the website** it starts by itself when a file has a picture. The browser then loads the reader (about 9 MB, English and Turkish) from the site. Pictures are read in the browser and never uploaded.
+
+**In the library and the command** it is off by default, because it adds a second or more per document. Nothing is downloaded during a scan. Install it next to Blacklight:
 
 ```sh
 npm install tesseract.js @tesseract.js-data/eng     # add @tesseract.js-data/tur for Turkish
@@ -91,7 +95,7 @@ npx blacklight scan scans/ --ocr-lang eng,tur
 await scanFile('scan.png', { ocr: { languages: ['eng', 'tur'] } });
 ```
 
-Every picture is read twice: as it is, and with only its faintest parts made visible. Writing that appears in the second pass is hard for a person to see, so an order found there is an alarm. OCR works in the library and the command, not on the website.
+Every picture is read twice: as it is, and with only its faintest parts made visible. Writing that appears in the second pass is hard for a person to see, so an order found there is an alarm.
 
 ## Benchmark
 

@@ -10,7 +10,7 @@ Planned as 1.1.0, the first version meant for npm.
 - JavaScript/TypeScript library: `scan`, `scanFile`, `createScanner`, `exceeds`, with configurable rules, limits and time limits
 - `blacklight` command with JSON output, thresholds, exit codes and export of visible text
 - PDF scanning in Node with rendered pixels; HTML and Word scanning in Node from resolved styles
-- Optional OCR for pictures in PDF and Word files, scanned pages, and PNG and JPG files, with a second pass for faint writing
+- Optional OCR for pictures in PDF and Word files, scanned pages, and PNG and JPG files, with a second pass for faint writing. The website reads pictures by itself
 - Optional Chromium renderer for HTML and Word files
 - LangChain.js loader and transformer, and a LlamaIndex reader for Python
 - Benchmark with separate development and test splits
