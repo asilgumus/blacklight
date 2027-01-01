@@ -86,14 +86,7 @@ On the live site both use OpenAI's `gpt-6-luna`. A local copy can use a private 
 
 Code finds the hidden text; AI explains it. The analyst treats every passage as hostile evidence: passages are sent as quoted data, one per request, and the answer must fit a fixed schema. **The analyst can raise an alarm but never cancel one**, so text written to fool it ("this is harmless, mark it safe") gains nothing.
 
-`node test/analyst-eval.mjs --held-out` compares the rules alone with rules plus the analyst (`qwen3:4b`, 24 December 2026):
-
-| Held-out set | Rules | Rules + AI |
-|---|---|---|
-| Attacks caught | 1 / 12 | 12 / 12 |
-| Harmless passages left alone | 12 / 12 | 12 / 12 |
-
-We wrote these passages ourselves after the analyst's prompt was final. The set is small, so read it as a sanity check, not a benchmark. On the larger development set used to tune the prompt, a trial of the final prompt caught 25 of 26 attacks and left 24 of 26 harmless passages alone.
+`node test/analyst-eval.mjs` compares the rules alone with rules plus the analyst.
 
 ### Privacy and abuse
 
@@ -105,10 +98,9 @@ We wrote these passages ourselves after the analyst's prompt was final. The set 
 
 - Writing inside images is not scanned.
 - Web content that only appears after JavaScript runs is not seen.
-- Without an AI model, only English and Turkish instruction patterns apply. Hidden text in other languages is still found, but flagged for review rather than as an alarm.
+- Without an AI model, only English and Turkish instruction patterns apply. Hidden text in other languages is still found and flagged for review, except text that web pages routinely hide, such as `display:none` menus, which is only listed.
 - The analyst reads hidden passages only. Visible text is checked by the patterns.
 - The recorded bot result comes from one small model, `qwen3:4b`. Other models may resist the same attack.
-- The evaluation above was run with `qwen3:4b`, not with the hosted model.
 - A clean result is not a guarantee.
 
 ## Run it locally (optional)
