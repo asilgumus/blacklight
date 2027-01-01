@@ -1,21 +1,32 @@
 {
-  "name": "blacklight",
+  "name": "@asilgumus/blacklight",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Finds instructions hidden in documents to trick AI.",
   "engines": {
-    "node": ">=20"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
     "start": "node server.js",
     "test": "node --test \"test/*.test.mjs\"",
     "samples": "python3 src-samples/build.py",
-    "vendor": "node src-samples/vendor.mjs"
+    "vendor": "node src-samples/vendor.mjs",
+    "sync": "node scripts/sync-web.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@langchain/core": "^1.5.7",
+    "@langchain/textsplitters": "^1.0.2",
+    "@llamaindex/core": "^0.6.22",
+    "@types/node": "^22.20.8",
     "fflate": "^0.8.4",
-    "pdfjs-dist": "^6.5.438"
+    "pdfjs-dist": "^6.5.438",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "jsdom": "^31.3.0"
   }
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildReport, matchInstructions, splitInvisible, fold, homoglyphWords, sameColor, forAnalyst, applyAnalysis } from '../public/js/core.js';
+import { buildReport, matchInstructions, splitInvisible, fold, homoglyphWords, sameColor, forAnalyst, applyAnalysis } from '../src/core/detect.js';
 
 const tag = (s) => [...s].map((c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join('');
 const ids = (s) => matchInstructions(s).map((m) => m.id);
